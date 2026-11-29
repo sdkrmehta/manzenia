@@ -153,15 +153,21 @@ async function runTests() {
 	assert(cssRes.body.includes(":focus-visible"), "CSS must contain focus-visible a11y styling");
 	console.log("   [PASS] CSS Design System validated.\n");
 
-	// 3. Test Client-Side Script Assets
-	console.log("3. Testing Frontend Client Script (GET /js/script.js)...");
+	// 3. Test Client-Side Script & Brand Logo Assets
+	console.log("3. Testing Frontend Client Script & Brand Logo Assets...");
 	const jsRes = await client("/js/script.js");
 	assert(jsRes.status === 200, "script.js must return HTTP 200");
 	assert(jsRes.body.includes("toggleWishlist"), "script.js must export toggleWishlist function");
 	assert(jsRes.body.includes("syncWishlistIcons"), "script.js must export syncWishlistIcons function");
 	assert(jsRes.body.includes("openWishlistModal"), "script.js must export openWishlistModal function");
 	assert(jsRes.body.includes("toast-container-custom"), "script.js must handle toast auto-dismissal");
-	console.log("   [PASS] Frontend JavaScript validated.\n");
+	const iconLogoRes = await client("/images/manzenia-icon.png");
+	assert(iconLogoRes.status === 200, "Brand icon logo must return HTTP 200");
+	const fullLogoRes = await client("/images/manzenia-brand-logo.png");
+	assert(fullLogoRes.status === 200, "Full horizontal branding logo must return HTTP 200");
+	const faviconRes = await client("/favicon.ico");
+	assert(faviconRes.status === 200, "Favicon must return HTTP 200");
+	console.log("   [PASS] Frontend JavaScript & branding logo assets validated.\n");
 
 	// 4. Test Navigation Bar & User Menu Dropdown
 	console.log("4. Testing Enhanced Navigation Bar & User Dropdown...");
@@ -170,8 +176,12 @@ async function runTests() {
 	assert(navRes.body.includes("aria-label=\"Main Navigation\""), "Navbar must have accessible landmark aria-label");
 	assert(navRes.body.includes("id=\"userDropdownMenu\""), "Navbar must render user dropdown menu button");
 	assert(navRes.body.includes("Host your home"), "Navbar must provide Host your home link");
-	assert(navRes.body.includes("fa-compass"), "Navbar must render brand compass logo");
-	console.log("   [PASS] Navigation bar validated.\n");
+	assert(navRes.body.includes("/images/manzenia-icon.png"), "Navbar must render Manzenia icon logo");
+	assert(navRes.body.includes("brand-logo-img"), "Navbar must render brand logo image class");
+	const loginRes = await client("/login");
+	assert(loginRes.status === 200, "Login page should return HTTP 200");
+	assert(loginRes.body.includes("/images/manzenia-brand-logo.png"), "Login page must render full Manzenia branding logo");
+	console.log("   [PASS] Navigation bar and branding logos validated.\n");
 
 	// 5. Test Mobile Bottom Navigation Bar
 	console.log("5. Testing Mobile Bottom Navigation Bar...");

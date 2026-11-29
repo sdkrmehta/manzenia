@@ -126,7 +126,8 @@ async function runTests() {
 	assert(homeRes.status === 200, "Homepage must return HTTP 200");
 	assert(homeRes.body.includes("aria-label=\"Main Navigation\""), "Header must have aria-label='Main Navigation'");
 	assert(homeRes.body.includes("brand-wordmark"), "Header must include brand wordmark");
-	assert(homeRes.body.includes("fa-compass"), "Header must render compass logo");
+	assert(homeRes.body.includes("/images/manzenia-icon.png"), "Header must render Manzenia icon logo");
+	assert(homeRes.body.includes("brand-logo-img"), "Header must render brand logo image");
 	assert(homeRes.body.includes("Host your home"), "Header must include 'Host your home' link");
 	assert(homeRes.body.includes("id=\"userDropdownMenu\""), "Header must include user profile/menu button");
 	assert(homeRes.body.includes("fa-bell"), "Header must include notification icon");

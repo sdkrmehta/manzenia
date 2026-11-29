@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="public/images/manzenia-brand-logo.png" alt="Manzenia — Hotel Booking" width="320" />
+</p>
+
 # Manzenia — Enterprise Vacation Rental Marketplace
 
 [![Node.js Version](https://img.shields.io/badge/node-%3E%3D20.0.0-339933.svg?style=flat-square&logo=node.js)](https://nodejs.org/)

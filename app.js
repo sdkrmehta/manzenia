@@ -100,6 +100,12 @@ app.use(express.static(path.join(__dirname, "public"), staticOptions));
 app.use("/uploads", express.static(uploadDir, staticOptions));
 app.use(express.static(path.join(__dirname, "assets"), staticOptions));
 
+app.get("/favicon.ico", (_req, res) => {
+	res.setHeader("Cache-Control", "public, max-age=86400");
+	res.type("image/png");
+	return res.sendFile(path.join(__dirname, "public", "images", "manzenia-icon.png"));
+});
+
 // Session & Flash
 const sessionOptions = createSessionConfig();
 app.use(session(sessionOptions));

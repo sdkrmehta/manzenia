@@ -45,8 +45,17 @@ class EmailService {
 				<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:540px;background-color:#ffffff;border:1px solid #e4e2da;border-radius:16px;overflow:hidden;">
 					<tr>
 						<td style="background-color:#102a43;padding:24px 32px;color:#ffffff;">
-							<div style="font-size:20px;font-weight:700;letter-spacing:-0.02em;">Manzenia</div>
-							<div style="font-size:13px;color:#d9e2ec;margin-top:4px;">Email Verification</div>
+							<table role="presentation" cellspacing="0" cellpadding="0">
+								<tr>
+									<td style="background-color:#ffffff;border-radius:8px;padding:4px 5px;vertical-align:middle;">
+										<img src="${escapeHtml(env.APP_BASE_URL)}/images/manzenia-icon.png" alt="Manzenia" width="26" height="24" style="display:block;border:0;" />
+									</td>
+									<td style="padding-left:12px;vertical-align:middle;">
+										<div style="font-size:20px;font-weight:700;letter-spacing:-0.02em;color:#ffffff;">Manzenia</div>
+										<div style="font-size:13px;color:#d9e2ec;margin-top:2px;">Email Verification</div>
+									</td>
+								</tr>
+							</table>
 						</td>
 					</tr>
 					<tr>

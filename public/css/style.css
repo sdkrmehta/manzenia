@@ -713,20 +713,45 @@ main.container {
 .brand-icon-wrapper {
 	width: 38px;
 	height: 38px;
-	border-radius: 50%;
-	background: rgba(255, 255, 255, 0.18);
+	padding: 5px;
+	border-radius: 11px;
+	background: rgba(255, 255, 255, 0.96);
+	border: 1px solid rgba(255, 255, 255, 0.28);
+	box-shadow: 0 2px 8px rgba(11, 31, 51, 0.22);
 	display: flex;
 	align-items: center;
 	justify-content: center;
-	color: #ffffff;
+	color: var(--navy-900);
 	flex-shrink: 0;
-	transition: background-color 0.2s ease, transform 0.2s ease;
+	transition: background-color 0.2s ease, transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.brand-logo-img {
+	display: block;
+	width: 100%;
+	height: 100%;
+	object-fit: contain;
+}
+
+.brand-lockup-img {
+	display: block;
+	height: 48px;
+	width: auto;
+	max-width: 100%;
+	object-fit: contain;
+}
+
+.auth-brand-logo {
+	height: 52px;
+	width: auto;
+	max-width: min(260px, 80vw);
+	object-fit: contain;
 }
 
 .navbar-brand:hover .brand-icon-wrapper {
-	background: var(--orange-primary);
-	color: #ffffff;
-	transform: rotate(15deg);
+	background: #ffffff;
+	box-shadow: 0 4px 14px rgba(244, 162, 97, 0.38);
+	transform: translateY(-1px) scale(1.04);
 }
 
 .brand-wordmark {
@@ -1064,6 +1089,8 @@ main.container {
 	.brand-icon-wrapper {
 		width: 32px;
 		height: 32px;
+		padding: 4px;
+		border-radius: 9px;
 		font-size: 0.85rem;
 	}
 	.brand-wordmark {
