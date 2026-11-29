@@ -42,12 +42,12 @@ function parseCorsOrigins(rawOrigin, prodMode) {
 const sessionSecret =
 	resolveEnvSecret("SECRET") ||
 	resolveEnvSecret("SESSION_SECRET") ||
-	(isProduction ? "" : "wonderlustsupersecretcode");
+	(isProduction ? "" : "manzeniasupersecretcode");
 
 if (isProduction) {
 	if (
 		!sessionSecret ||
-		sessionSecret === "wonderlustsupersecretcode" ||
+		sessionSecret === "manzeniasupersecretcode" ||
 		sessionSecret === "production_cluster_session_secret_replace_in_env" ||
 		sessionSecret.length < 32
 	) {
@@ -61,7 +61,7 @@ const dbUrl =
 	resolveEnvSecret("ATLASDB_URL") ||
 	resolveEnvSecret("MONGO_URL") ||
 	resolveEnvSecret("DB_URL") ||
-	(isProduction ? "" : "mongodb://localhost:27017/wonderlust");
+	(isProduction ? "" : "mongodb://localhost:27017/manzenia");
 
 if (isProduction && !dbUrl) {
 	throw new Error(
@@ -124,7 +124,7 @@ function parseTrustedHttpUrl(rawUrl, fallbackUrl, requireHttpsInProd = false) {
 
 const port = parseInt(process.env.PORT, 10) || 8080;
 const defaultAppBaseUrl = isProduction
-	? "https://wonderlust.surajdeepkumarmehta.dev"
+	? "https://manzenia.surajdeepkumarmehta.dev"
 	: `http://localhost:${port}`;
 const appBaseUrl = parseTrustedHttpUrl(
 	process.env.APP_BASE_URL || process.env.APP_URL,
@@ -146,7 +146,7 @@ const otpHashSecret =
 	(isProduction ? "" : cryptoFallbackSecret(sessionSecret));
 
 function cryptoFallbackSecret(baseSecret) {
-	return `dev-otp-${baseSecret || "wonderlust-local-otp-secret"}`;
+	return `dev-otp-${baseSecret || "manzenia-local-otp-secret"}`;
 }
 
 const otpTtlSeconds = Math.max(60, parseInt(process.env.OTP_TTL_SECONDS, 10) || 300);
@@ -283,7 +283,7 @@ const effectiveUploadStorage =
 
 const env = {
 	NODE_ENV: process.env.NODE_ENV || "development",
-	APP_NAME: String(process.env.APP_NAME || "Wonder-Lust").trim() || "Wonder-Lust",
+	APP_NAME: String(process.env.APP_NAME || "Manzenia").trim() || "Manzenia",
 	PORT: port,
 	APP_BASE_URL: appBaseUrl,
 	RESEND_API_KEY: resendApiKey,
@@ -301,7 +301,7 @@ const env = {
 			? process.env.MONGO_REQUIRE_TLS === "true"
 			: isProduction,
 	SESSION_SECRET: sessionSecret,
-	SESSION_NAME: process.env.SESSION_NAME || "wonderlust.sid",
+	SESSION_NAME: process.env.SESSION_NAME || "manzenia.sid",
 	SESSION_MAX_AGE_DAYS: Math.max(
 		1,
 		parseInt(process.env.SESSION_MAX_AGE_DAYS, 10) || 7,

@@ -170,8 +170,8 @@
 			const initialZoom = lat === 20.0 && lng === 0.0 ? 2 : 13;
 
 			const createMap =
-				typeof window.__wonderlustCreateMap === "function"
-					? window.__wonderlustCreateMap
+				typeof window.__manzeniaCreateMap === "function"
+					? window.__manzeniaCreateMap
 					: (id, opts) => L.map(id, opts);
 			const map = createMap("map", { scrollWheelZoom: false }).setView([lat, lng], initialZoom);
 			L.tileLayer(

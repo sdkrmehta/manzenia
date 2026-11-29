@@ -5,14 +5,14 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
-    container_name: wonderlust-dev-app
+    container_name: manzenia-dev-app
     restart: always
     ports:
       - "127.0.0.1:8080:8080"
     environment:
       - NODE_ENV=development
       - PORT=8080
-      - DB_URL=mongodb://mongo:27017/wonderlust
+      - DB_URL=mongodb://mongo:27017/manzenia
       - SESSION_SECRET=development_session_secret_code
     volumes:
       - .:/app
@@ -22,19 +22,19 @@ services:
       mongo:
         condition: service_healthy
     networks:
-      - wonderlust-dev-network
+      - manzenia-dev-network
     command: ["node", "--watch", "server.js"]
 
   mongo:
     image: mongo:7.0-jammy
-    container_name: wonderlust-dev-mongo
+    container_name: manzenia-dev-mongo
     restart: always
     ports:
       - "127.0.0.1:27017:27017"
     volumes:
       - mongo-dev-data:/data/db
     networks:
-      - wonderlust-dev-network
+      - manzenia-dev-network
     healthcheck:
       test: ["CMD", "mongosh", "--eval", "db.adminCommand('ping')"]
       interval: 10s
@@ -43,7 +43,7 @@ services:
       start_period: 10s
 
 networks:
-  wonderlust-dev-network:
+  manzenia-dev-network:
     driver: bridge
 
 volumes:

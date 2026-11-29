@@ -290,7 +290,7 @@ class UserService {
 
 		// Handle avatar upload
 		if (avatarFile) {
-			const storedAvatar = await persistUploadedFile(avatarFile, { folder: "wonderlust/avatars" });
+			const storedAvatar = await persistUploadedFile(avatarFile, { folder: "manzenia/avatars" });
 			if (user.avatar && user.avatar.filename) {
 				await deleteStoredAsset(user.avatar);
 			}

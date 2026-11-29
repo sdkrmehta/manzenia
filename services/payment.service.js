@@ -177,7 +177,7 @@ class PaymentService {
 		}
 
 		return {
-			fullName: fullName || "Wonder-Lust Traveler",
+			fullName: fullName || "Manzenia Traveler",
 			email: email || "traveler@example.com",
 			phone,
 			...addr,
@@ -339,12 +339,12 @@ class PaymentService {
 
 			const rpClient = this._getRazorpayClient();
 			const amountPaise = Math.round(recalculated.totalPrice * 100);
-			const referenceId = `WL_${String(booking._id).slice(-12)}_${randomHex}`;
+			const referenceId = `MZ_${String(booking._id).slice(-12)}_${randomHex}`;
 			const minLinkLifetimeSec = Math.max(20 * 60, env.PENDING_BOOKING_TTL_MINUTES * 60);
 			const expireBySec = Math.floor(Date.now() / 1000) + minLinkLifetimeSec;
 			const trustedBaseUrl = this._resolveTrustedBaseUrl(options.requestBaseUrl);
 			const callbackUrl = `${trustedBaseUrl}/payments/razorpay/callback`;
-			const listingTitle = booking.listing?.title || "Wonder-Lust Stay";
+			const listingTitle = booking.listing?.title || "Manzenia Stay";
 			const contact = this._normalizeContactForGateway(billingDetails.phone);
 			const billingStreet = formatAddressSummary({
 				addressLine1: billingDetails.addressLine1,
@@ -361,7 +361,7 @@ class PaymentService {
 				.join(", ");
 			const fullBillingSummary = [billingStreet, billingRegion].filter(Boolean).join(", ");
 			const linkDescription = [
-				`Wonder-Lust Booking #${String(booking._id).slice(-8)} - ${listingTitle}`,
+				`Manzenia Booking #${String(booking._id).slice(-8)} - ${listingTitle}`,
 				`Guest: ${billingDetails.fullName} (${billingDetails.email})`,
 				fullBillingSummary ? `Billing: ${fullBillingSummary}` : "",
 			]
@@ -387,7 +387,7 @@ class PaymentService {
 				reminder_enable: false,
 				options: {
 					checkout: {
-						name: env.APP_NAME || "Wonder-Lust",
+						name: env.APP_NAME || "Manzenia",
 					},
 				},
 				notes: {
@@ -527,8 +527,8 @@ class PaymentService {
 			paymentMethod,
 			status: requireGatewayConfirmation ? "pending" : "succeeded",
 			gateway: requireGatewayConfirmation
-				? "wonderlust_pay_gateway"
-				: "wonderlust_pay_sandbox",
+				? "manzenia_pay_gateway"
+				: "manzenia_pay_sandbox",
 			webhookVerified: false,
 			cardDetails,
 			upiDetails,

@@ -72,7 +72,7 @@ module.exports.verifyEmailOtp = async (req, res, next) => {
 			if (req.session && req.session.redirectUrl) {
 				delete req.session.redirectUrl;
 			}
-			req.flash("success", "Email verified! Welcome to Wonder-Lust.");
+			req.flash("success", "Email verified! Welcome to Manzenia.");
 			return res.redirect(redirectUrl);
 		});
 	} catch (err) {
@@ -153,7 +153,7 @@ module.exports.authenticateAndLogin = (req, res, next) => {
 				req.session.csrfToken = generateCsrfToken();
 				req.session.userSessionVersion = Number(user.sessionVersion || 1);
 			}
-			req.flash("success", "Welcome back to Wonder-Lust!");
+			req.flash("success", "Welcome back to Manzenia!");
 			const redirectUrl = sanitizeLoginRedirect(res.locals.redirectUrl, "/listings");
 			if (req.session && req.session.redirectUrl) {
 				delete req.session.redirectUrl;
@@ -168,7 +168,7 @@ module.exports.login = async (req, res) => {
 		req.session.csrfToken = generateCsrfToken();
 		req.session.userSessionVersion = Number((req.user && req.user.sessionVersion) || 1);
 	}
-	req.flash("success", "Welcome back to Wonder-Lust!");
+	req.flash("success", "Welcome back to Manzenia!");
 	const redirectUrl = sanitizeLoginRedirect(res.locals.redirectUrl, "/listings");
 	if (req.session && req.session.redirectUrl) {
 		delete req.session.redirectUrl;

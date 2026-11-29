@@ -81,11 +81,11 @@ function assert(condition, message) {
 
 async function runTests() {
 	console.log("==================================================================");
-	console.log("   WONDER-LUST UNIFIED HEADER & AIRBNB SEARCH VERIFICATION SUITE   ");
+	console.log("   MANZENIA UNIFIED HEADER & AIRBNB SEARCH VERIFICATION SUITE   ");
 	console.log("==================================================================\n");
 
 	// 1. Start Server on port 8089
-	console.log("1. Starting Wonder-Lust test server on port 8089...");
+	console.log("1. Starting Manzenia test server on port 8089...");
 	serverProc = fork(path.join(__dirname, "../server.js"), [], {
 		env: { ...process.env, PORT: String(PORT) },
 		stdio: "pipe",

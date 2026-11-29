@@ -91,7 +91,7 @@ function createClient() {
 
 async function runTests() {
 	console.log("==================================================");
-	console.log("   WONDER-LUST PHASE 1 STABILIZATION TEST SUITE   ");
+	console.log("   MANZENIA PHASE 1 STABILIZATION TEST SUITE   ");
 	console.log("==================================================\n");
 
 	// 1. Start App on test port
@@ -107,7 +107,7 @@ async function runTests() {
 			PAYMENT_PROVIDER: "sandbox",
 			APP_BASE_URL: BASE_URL,
 			RESEND_API_KEY: "re_test_mock_key",
-			RESEND_FROM_EMAIL: "Wonder-Lust <no-reply@wonderlust.test>",
+			RESEND_FROM_EMAIL: "Manzenia <no-reply@manzenia.test>",
 			RESEND_BASE_URL: mockResend.url,
 			OTP_HASH_SECRET: "test-otp-hash-secret-phase1",
 		},

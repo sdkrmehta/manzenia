@@ -37,13 +37,13 @@ function assert(condition, message) {
 
 async function runTests() {
 	console.log("========================================================================");
-	console.log("   WONDER-LUST PHASE 17: OTP, PROFILE, BILLING & RAZORPAY LINKS SUITE  ");
+	console.log("   MANZENIA PHASE 17: OTP, PROFILE, BILLING & RAZORPAY LINKS SUITE  ");
 	console.log("========================================================================\n");
 
 	mockResend = await startMockResendServer();
 	mockRazorpay = await startMockRazorpayServer();
 
-	console.log(`1. Starting Wonder-Lust server on port ${PORT} with mocked Resend & Razorpay...`);
+	console.log(`1. Starting Manzenia server on port ${PORT} with mocked Resend & Razorpay...`);
 	serverProc = fork(path.join(__dirname, "../server.js"), [], {
 		env: {
 			...process.env,
@@ -52,7 +52,7 @@ async function runTests() {
 			PAYMENT_GATEWAY_MODE: "strict",
 			APP_BASE_URL: BASE_URL,
 			RESEND_API_KEY: "re_test_mock_key_phase17",
-			RESEND_FROM_EMAIL: "Wonder-Lust <no-reply@wonderlust.test>",
+			RESEND_FROM_EMAIL: "Manzenia <no-reply@manzenia.test>",
 			RESEND_BASE_URL: mockResend.url,
 			OTP_HASH_SECRET: "phase17-super-secret-hmac-key-for-otp-hashing",
 			OTP_TTL_SECONDS: "300",
@@ -302,7 +302,7 @@ async function runTests() {
 
 		const sentOtpEmail = mockResend.getLatestEmailFor(customerEmail);
 		assert(sentOtpEmail && sentOtpEmail.otp, "Resend must receive verification email with 6-digit OTP");
-		assert(sentOtpEmail.from === "Wonder-Lust <no-reply@wonderlust.test>", "Sender must come from RESEND_FROM_EMAIL");
+		assert(sentOtpEmail.from === "Manzenia <no-reply@manzenia.test>", "Sender must come from RESEND_FROM_EMAIL");
 		const initialOtp = sentOtpEmail.otp;
 		assert(/^\d{6}$/.test(initialOtp), "OTP must be a 6-digit code");
 		assert(!browserSignupRes.body.includes(initialOtp), "Signup response must NEVER contain plaintext OTP");
@@ -948,8 +948,8 @@ async function runTests() {
 		assert(rzpLink1.reference_id === payment1Doc.paymentLinkReferenceId, "Reference ID must match");
 		assert(rzpLink1.expire_by > Math.floor(Date.now() / 1000), "expire_by must be in the future");
 		assert(
-			rzpLink1.options && rzpLink1.options.checkout && rzpLink1.options.checkout.name === "Wonder-Lust",
-			"Razorpay checkout header option must override merchant name to Wonder-Lust",
+			rzpLink1.options && rzpLink1.options.checkout && rzpLink1.options.checkout.name === "Manzenia",
+			"Razorpay checkout header option must override merchant name to Manzenia",
 		);
 		assert(
 			rzpLink1.customer &&

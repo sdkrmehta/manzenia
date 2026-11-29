@@ -1,4 +1,4 @@
-// Wonder-Lust Airbnb-Style Unified Search Engine & Scroll Animation Controller
+// Manzenia Airbnb-Style Unified Search Engine & Scroll Animation Controller
 (() => {
 	"use strict";
 
@@ -33,7 +33,7 @@
 		const searchOverlay = document.getElementById("headerSearchOverlay");
 		const searchBackdrop = document.getElementById("headerSearchBackdrop");
 		const closeOverlayBtn = document.getElementById("closeHeaderSearchBtn");
-		const allSearchForms = document.querySelectorAll(".wonderlust-search-form");
+		const allSearchForms = document.querySelectorAll(".manzenia-search-form");
 
 		// ----------------------------------------------------------------------
 		// 1. Initial State from Form Inputs / URL Parameters
@@ -44,7 +44,7 @@
 				document.getElementById("heroSearchForm") ||
 				document.getElementById("listingsSearchForm") ||
 				document.getElementById("headerExpandedSearchForm") ||
-				document.querySelector(".wonderlust-search-form");
+				document.querySelector(".manzenia-search-form");
 
 			if (!refForm) {
 				return { q: "", checkIn: "", checkOut: "", bedrooms: "1", guests: "2" };

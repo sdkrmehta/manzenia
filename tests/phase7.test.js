@@ -95,11 +95,11 @@ function assert(condition, message) {
 
 async function runTests() {
 	console.log("==========================================================");
-	console.log("   WONDER-LUST PHASE 7 PAYMENT & ORDER TEST SUITE         ");
+	console.log("   MANZENIA PHASE 7 PAYMENT & ORDER TEST SUITE         ");
 	console.log("==========================================================\n");
 
 	// 1. Start Server on port 8087
-	console.log("1. Starting Wonder-Lust test server on port 8087...");
+	console.log("1. Starting Manzenia test server on port 8087...");
 	mockResend = await startMockResendServer();
 	mockRazorpay = await startMockRazorpayServer();
 	serverProc = fork(path.join(__dirname, "../server.js"), [], {
@@ -110,7 +110,7 @@ async function runTests() {
 			PAYMENT_GATEWAY_MODE: "strict",
 			APP_BASE_URL: BASE_URL,
 			RESEND_API_KEY: "re_test_mock_key",
-			RESEND_FROM_EMAIL: "Wonder-Lust <no-reply@wonderlust.test>",
+			RESEND_FROM_EMAIL: "Manzenia <no-reply@manzenia.test>",
 			RESEND_BASE_URL: mockResend.url,
 			OTP_HASH_SECRET: "test-otp-hash-secret-phase7",
 			RAZORPAY_API_BASE: mockRazorpay.url,

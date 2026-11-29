@@ -29,7 +29,7 @@ class EmailService {
 		const safeOtp = escapeHtml(otpCode);
 		const safeMinutes = Math.max(1, Number(ttlMinutes) || 5);
 
-		const subject = "Verify your Wonder-Lust account";
+		const subject = "Verify your Manzenia account";
 		const html = `
 <!DOCTYPE html>
 <html lang="en">
@@ -45,7 +45,7 @@ class EmailService {
 				<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:540px;background-color:#ffffff;border:1px solid #e4e2da;border-radius:16px;overflow:hidden;">
 					<tr>
 						<td style="background-color:#102a43;padding:24px 32px;color:#ffffff;">
-							<div style="font-size:20px;font-weight:700;letter-spacing:-0.02em;">Wonder-Lust</div>
+							<div style="font-size:20px;font-weight:700;letter-spacing:-0.02em;">Manzenia</div>
 							<div style="font-size:13px;color:#d9e2ec;margin-top:4px;">Email Verification</div>
 						</td>
 					</tr>
@@ -53,7 +53,7 @@ class EmailService {
 						<td style="padding:32px;">
 							<h1 style="margin:0 0 12px 0;font-size:22px;color:#102a43;">Verify your email address</h1>
 							<p style="margin:0 0 20px 0;font-size:15px;line-height:1.6;color:#4a5568;">
-								Hello ${safeName}, use the 6-digit verification code below to activate your Wonder-Lust account.
+								Hello ${safeName}, use the 6-digit verification code below to activate your Manzenia account.
 							</p>
 							<div style="background-color:#f0f4f8;border:1px solid #d9e2ec;border-radius:12px;padding:20px;text-align:center;margin:0 0 20px 0;">
 								<div style="font-size:12px;text-transform:uppercase;letter-spacing:0.08em;color:#486581;font-weight:600;margin-bottom:8px;">One-Time Verification Code</div>
@@ -63,13 +63,13 @@ class EmailService {
 								This code expires in <strong>${safeMinutes} minute${safeMinutes > 1 ? "s" : ""}</strong> and can be used only once.
 							</p>
 							<p style="margin:0;font-size:13px;line-height:1.5;color:#718096;">
-								If you did not create a Wonder-Lust account, you can safely ignore this email.
+								If you did not create a Manzenia account, you can safely ignore this email.
 							</p>
 						</td>
 					</tr>
 					<tr>
 						<td style="background-color:#f4f2ec;padding:16px 32px;font-size:12px;color:#5a6577;border-top:1px solid #e4e2da;">
-							Sent by Wonder-Lust &bull; Never share your verification code with anyone.
+							Sent by Manzenia &bull; Never share your verification code with anyone.
 						</td>
 					</tr>
 				</table>
@@ -82,7 +82,7 @@ class EmailService {
 		const text = [
 			`Hello ${fullName || "Traveler"},`,
 			"",
-			"Use the following 6-digit verification code to verify your Wonder-Lust account:",
+			"Use the following 6-digit verification code to verify your Manzenia account:",
 			"",
 			`${otpCode}`,
 			"",

@@ -1,5 +1,5 @@
 # ==============================================================================
-# WONDER-LUST PRODUCTION DOCKERFILE (MULTI-STAGE, SECURITY HARDENED)
+# MANZENIA PRODUCTION DOCKERFILE (MULTI-STAGE, SECURITY HARDENED)
 # ==============================================================================
 
 # --- Stage 1: Dependencies Builder ---
@@ -22,7 +22,7 @@ WORKDIR /app
 # Set production environment variables
 ENV NODE_ENV=production \
     PORT=8080 \
-    DB_URL=mongodb://mongo:27017/wonderlust
+    DB_URL=mongodb://mongo:27017/manzenia
 
 # Install curl / wget for container health checks
 RUN apk add --no-cache curl wget

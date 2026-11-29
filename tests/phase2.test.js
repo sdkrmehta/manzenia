@@ -89,7 +89,7 @@ function createClient() {
 
 async function runTests() {
 	console.log("==========================================================");
-	console.log("   WONDER-LUST PHASE 2 BACKEND ARCHITECTURE TEST SUITE   ");
+	console.log("   MANZENIA PHASE 2 BACKEND ARCHITECTURE TEST SUITE   ");
 	console.log("==========================================================\n");
 
 	// 1. Test App Decoupling & Config Unit Verification
@@ -106,7 +106,7 @@ async function runTests() {
 	console.log(`2. Spawning server.js instance on port ${PORT}...`);
 	mockResend = await startMockResendServer();
 	process.env.RESEND_API_KEY = "re_test_mock_key";
-	process.env.RESEND_FROM_EMAIL = "Wonder-Lust <no-reply@wonderlust.test>";
+	process.env.RESEND_FROM_EMAIL = "Manzenia <no-reply@manzenia.test>";
 	process.env.RESEND_BASE_URL = mockResend.url;
 	process.env.OTP_HASH_SECRET = "test-otp-hash-secret-phase2";
 	env.RESEND_API_KEY = process.env.RESEND_API_KEY;
@@ -124,7 +124,7 @@ async function runTests() {
 			PAYMENT_PROVIDER: "sandbox",
 			APP_BASE_URL: BASE_URL,
 			RESEND_API_KEY: "re_test_mock_key",
-			RESEND_FROM_EMAIL: "Wonder-Lust <no-reply@wonderlust.test>",
+			RESEND_FROM_EMAIL: "Manzenia <no-reply@manzenia.test>",
 			RESEND_BASE_URL: mockResend.url,
 			OTP_HASH_SECRET: "test-otp-hash-secret-phase2",
 		},

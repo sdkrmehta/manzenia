@@ -1,5 +1,5 @@
 /**
- * Wonder-Lust Security Sanitization Middleware
+ * Manzenia Security Sanitization Middleware
  * Defense against NoSQL query operator injection and stored XSS vectors.
  */
 

@@ -342,7 +342,7 @@ function isCloudinaryAsset(assetOrFilename) {
 	);
 }
 
-async function uploadLocalFileToCloudinary(file, folder = "wonderlust/listings") {
+async function uploadLocalFileToCloudinary(file, folder = "manzenia/listings") {
 	if (!env.isCloudinaryConfigured) {
 		throw new AppError(500, "Cloud media storage is not configured.");
 	}
@@ -428,7 +428,7 @@ async function destroyCloudinaryAsset(publicId) {
 	}
 }
 
-async function persistUploadedFiles(files = [], { folder = "wonderlust/listings" } = {}) {
+async function persistUploadedFiles(files = [], { folder = "manzenia/listings" } = {}) {
 	if (!Array.isArray(files) || files.length === 0) {
 		return [];
 	}

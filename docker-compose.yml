@@ -1,10 +1,10 @@
 services:
   app:
-    image: wonder-lust:${WONDERLUST_IMAGE_TAG:-latest}
+    image: manzenia:${MANZENIA_IMAGE_TAG:-latest}
     build:
       context: .
       dockerfile: Dockerfile
-    container_name: wonderlust-app
+    container_name: manzenia-app
     restart: unless-stopped
     ports:
       - "127.0.0.1:${APP_HOST_PORT:-8080}:8080"
@@ -15,7 +15,7 @@ services:
     environment:
       - NODE_ENV=production
       - PORT=8080
-      - APP_BASE_URL=${APP_BASE_URL:-https://wonderlust.surajdeepkumarmehta.dev}
+      - APP_BASE_URL=${APP_BASE_URL:-https://manzenia.surajdeepkumarmehta.dev}
       - RESEND_API_KEY=${RESEND_API_KEY:-}
       - RESEND_FROM_EMAIL=${RESEND_FROM_EMAIL:-}
       - OTP_HASH_SECRET=${OTP_HASH_SECRET:-}
@@ -52,7 +52,7 @@ services:
       redis:
         condition: service_healthy
     networks:
-      - wonderlust-network
+      - manzenia-network
     healthcheck:
       test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:8080/health"]
       interval: 30s
@@ -62,19 +62,19 @@ services:
 
   mongo:
     image: mongo:7.0-jammy
-    container_name: wonderlust-mongo
+    container_name: manzenia-mongo
     restart: unless-stopped
     expose:
       - "27017"
     security_opt:
       - no-new-privileges:true
     environment:
-      - MONGO_INITDB_ROOT_USERNAME=${MONGO_INITDB_ROOT_USERNAME:-wonderlust_admin}
+      - MONGO_INITDB_ROOT_USERNAME=${MONGO_INITDB_ROOT_USERNAME:-manzenia_admin}
       - MONGO_INITDB_ROOT_PASSWORD=${MONGO_INITDB_ROOT_PASSWORD:?Set strong MONGO_INITDB_ROOT_PASSWORD before running docker compose}
     volumes:
       - mongo-data:/data/db
     networks:
-      - wonderlust-network
+      - manzenia-network
     healthcheck:
       test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
       interval: 10s
@@ -84,7 +84,7 @@ services:
 
   redis:
     image: redis:7.2-alpine
-    container_name: wonderlust-redis
+    container_name: manzenia-redis
     restart: unless-stopped
     user: "999:1000"
     expose:
@@ -99,7 +99,7 @@ services:
     volumes:
       - redis-data:/data
     networks:
-      - wonderlust-network
+      - manzenia-network
     healthcheck:
       test: ["CMD", "sh", "-c", "REDISCLI_AUTH=\"$$REDIS_PASSWORD\" redis-cli ping | grep -q PONG"]
       interval: 10s
@@ -109,7 +109,7 @@ services:
 
   nginx:
     image: nginx:1.27-alpine
-    container_name: wonderlust-nginx
+    container_name: manzenia-nginx
     restart: unless-stopped
     profiles:
       - proxy
@@ -125,10 +125,10 @@ services:
       app:
         condition: service_healthy
     networks:
-      - wonderlust-network
+      - manzenia-network
 
 networks:
-  wonderlust-network:
+  manzenia-network:
     driver: bridge
 
 volumes:

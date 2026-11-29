@@ -48,7 +48,7 @@ const paymentSchema = new Schema(
 		},
 		gateway: {
 			type: String,
-			default: "wonderlust_pay",
+			default: "manzenia_pay",
 		},
 		gatewayStatus: {
 			type: String,

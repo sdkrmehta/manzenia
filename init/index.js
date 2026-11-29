@@ -6,7 +6,7 @@ const Listing = require("../models/listing.js");
 const User = require("../models/user.js");
 const { geocodeLocation } = require("../utils/geocoder.js");
 
-const MONGO_URL = process.env.ATLASDB_URL || process.env.DB_URL || process.env.MONGO_URL || "mongodb://localhost:27017/wonderlust";
+const MONGO_URL = process.env.ATLASDB_URL || process.env.DB_URL || process.env.MONGO_URL || "mongodb://localhost:27017/manzenia";
 
 async function main() {
 	await mongoose.connect(MONGO_URL);
@@ -26,8 +26,8 @@ async function main() {
 	if (!defaultUser) {
 		console.log("Creating default host user for seeded listings...");
 		defaultUser = new User({
-			email: "host@wonderlust.local",
-			username: "wonderlust_host",
+			email: "host@manzenia.local",
+			username: "manzenia_host",
 		});
 		await User.register(defaultUser, "Password123!");
 	}

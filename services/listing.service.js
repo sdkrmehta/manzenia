@@ -433,7 +433,7 @@ class ListingService {
 
 		let storedImages = [];
 		if (files.length > 0) {
-			storedImages = await persistUploadedFiles(files, { folder: "wonderlust/listings" });
+			storedImages = await persistUploadedFiles(files, { folder: "manzenia/listings" });
 			payload.images = storedImages.map((img, idx) => ({
 				url: img.url,
 				filename: img.filename,
@@ -525,7 +525,7 @@ class ListingService {
 				);
 			}
 
-			newlyStored = await persistUploadedFiles(newFiles, { folder: "wonderlust/listings" });
+			newlyStored = await persistUploadedFiles(newFiles, { folder: "manzenia/listings" });
 			const newImages = newlyStored.map((img, idx) => ({
 				url: img.url,
 				filename: img.filename,

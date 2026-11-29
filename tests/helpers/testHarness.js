@@ -351,7 +351,7 @@ async function startMockRazorpayServer(options = {}) {
 					amount: Number(body.amount),
 					amount_paid: 0,
 					currency: body.currency || "INR",
-					description: body.description || "Wonder-Lust Booking",
+					description: body.description || "Manzenia Booking",
 					reference_id: body.reference_id,
 					customer: body.customer || {},
 					options: body.options || {},

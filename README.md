@@ -1,4 +1,4 @@
-# Wonder-Lust — Enterprise Vacation Rental Marketplace
+# Manzenia — Enterprise Vacation Rental Marketplace
 
 [![Node.js Version](https://img.shields.io/badge/node-%3E%3D20.0.0-339933.svg?style=flat-square&logo=node.js)](https://nodejs.org/)
 [![Express.js](https://img.shields.io/badge/Express.js-4.21.1-000000.svg?style=flat-square&logo=express)](https://expressjs.com/)
@@ -9,7 +9,7 @@
 [![Security: Helmet & CSP](https://img.shields.io/badge/Security-Helmet%20%2B%20CSP%20%2B%20Sanitization-blueviolet.svg?style=flat-square)](https://helmetjs.github.io/)
 [![License: ISC](https://img.shields.io/badge/License-ISC-blue.svg?style=flat-square)](https://opensource.org/licenses/ISC)
 
-> **Wonder-Lust** is a commercial, production-ready full-stack vacation rental marketplace built with **Node.js, Express, MongoDB, and modern EJS**. Engineered with high-throughput layered service architecture, multi-role RBAC governance, real-time messaging, payment gateway processing with GST-compliant tax invoicing, asynchronous event notifications, 6-dimensional reputation analytics, and containerized Docker deployment.
+> **Manzenia** is a commercial, production-ready full-stack vacation rental marketplace built with **Node.js, Express, MongoDB, and modern EJS**. Engineered with high-throughput layered service architecture, multi-role RBAC governance, real-time messaging, payment gateway processing with GST-compliant tax invoicing, asynchronous event notifications, 6-dimensional reputation analytics, and containerized Docker deployment.
 
 ---
 
@@ -32,7 +32,7 @@
 
 ## Architectural Overview & System Design
 
-Wonder-Lust follows a strict **Layered Service-Oriented Architecture (SoA)** decoupling HTTP transport, validation, business domain logic, data persistence, and security middleware:
+Manzenia follows a strict **Layered Service-Oriented Architecture (SoA)** decoupling HTTP transport, validation, business domain logic, data persistence, and security middleware:
 
 ```mermaid
 flowchart TD
@@ -66,7 +66,7 @@ flowchart TD
 
     subgraph PersistenceLayer ["Persistence & Caching Layer"]
         Mongoose["Mongoose 8 ODM (Schema Models & Indexes)"]
-        Mongo["MongoDB 7 Database (wonderlust)"]
+        Mongo["MongoDB 7 Database (manzenia)"]
         CompoundIndexes["Compound Indexes (IXSCAN Query Plans)"]
         StaticCache["Static Asset Cache (Cache-Control & ETags)"]
     end
@@ -217,8 +217,8 @@ All API endpoints are mounted under `/api/v1` and return structured JSON respons
 Clone the repository and install dependencies:
 
 ```bash
-git clone https://github.com/sdkrmehta/wonder-lust.git
-cd wonder-lust
+git clone https://github.com/sdkrmehta/manzenia.git
+cd manzenia
 npm install
 ```
 
@@ -234,7 +234,7 @@ Review `.env` and configure your local settings:
 ```dotenv
 NODE_ENV=development
 PORT=8080
-DB_URL=mongodb://localhost:27017/wonderlust
+DB_URL=mongodb://localhost:27017/manzenia
 SESSION_SECRET=your_super_secret_session_key
 ```
 
@@ -265,7 +265,7 @@ Access the application in your browser at:
 
 ## Production Containerization (Docker)
 
-Wonder-Lust includes a **multi-stage, security-hardened Dockerfile** and production `docker-compose.yml`:
+Manzenia includes a **multi-stage, security-hardened Dockerfile** and production `docker-compose.yml`:
 
 ### Run via Docker Compose
 
@@ -287,39 +287,39 @@ docker-compose down
 
 ```bash
 # Build production image
-docker build -t wonder-lust:latest .
+docker build -t manzenia:latest .
 
 # Run container with external MongoDB
 docker run -d \
-  --name wonder-lust \
+  --name manzenia \
   -p 8080:8080 \
   -e NODE_ENV=production \
-  -e DB_URL="mongodb://host.docker.internal:27017/wonderlust" \
+  -e DB_URL="mongodb://host.docker.internal:27017/manzenia" \
   -e SESSION_SECRET="production_random_64_char_secret" \
-  wonder-lust:latest
+  manzenia:latest
 ```
 
 ---
 
 ## Process Management (PM2 Cluster)
 
-For high-availability, zero-downtime deployments on multi-core VPS or bare-metal servers, run Wonder-Lust using the bundled `ecosystem.config.js`:
+For high-availability, zero-downtime deployments on multi-core VPS or bare-metal servers, run Manzenia using the bundled `ecosystem.config.js`:
 
 ```bash
 # Install PM2 globally (if not installed)
 npm install -g pm2
 
-# Start Wonder-Lust in cluster mode across all CPU cores
+# Start Manzenia in cluster mode across all CPU cores
 pm2 start ecosystem.config.js --env production
 
 # View real-time cluster monitoring
 pm2 monit
 
 # Zero-downtime graceful reload
-pm2 reload wonderlust-api
+pm2 reload manzenia-api
 
 # Inspect logs
-pm2 logs wonderlust-api
+pm2 logs manzenia-api
 ```
 
 ## Operational Runbook & Security Posture
@@ -339,12 +339,12 @@ All collections are indexed using compound and specialized indexes for rapid que
 ### Data Backup Strategy
 To back up the production database:
 ```bash
-mongodump --uri="mongodb://localhost:27017/wonderlust" --out=/backups/$(date +%Y%m%d_%H%M%S)
+mongodump --uri="mongodb://localhost:27017/manzenia" --out=/backups/$(date +%Y%m%d_%H%M%S)
 ```
 
 To restore from a backup archive:
 ```bash
-mongorestore --uri="mongodb://localhost:27017/wonderlust" --drop /backups/<backup_folder>/wonderlust
+mongorestore --uri="mongodb://localhost:27017/manzenia" --drop /backups/<backup_folder>/manzenia
 ```
 
 ---
@@ -354,7 +354,7 @@ mongorestore --uri="mongodb://localhost:27017/wonderlust" --drop /backups/<backu
 This project is licensed under the **ISC License**.
 
 - Built with dedication for the global traveler and vacation rental host community.
-- Repository: [https://github.com/sdkrmehta/Wonder-Lust](https://github.com/sdkrmehta/wonder-lust)
+- Repository: [https://github.com/sdkrmehta/manzenia](https://github.com/sdkrmehta/manzenia)
 
 ## Author
 Suraj Deep Kumar Mehta

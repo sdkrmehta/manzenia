@@ -1,11 +1,11 @@
 // ==============================================================================
-// WONDER-LUST PM2 ENTERPRISE CLUSTER CONFIGURATION (PRODUCTION)
+// MANZENIA PM2 ENTERPRISE CLUSTER CONFIGURATION (PRODUCTION)
 // ==============================================================================
 
 module.exports = {
 	apps: [
 		{
-			name: "wonderlust-api",
+			name: "manzenia-api",
 			script: "server.js",
 			instances: process.env.PM2_INSTANCES || "max",
 			exec_mode: "cluster",
