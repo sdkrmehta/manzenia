@@ -136,6 +136,34 @@ const paymentSchema = new Schema(
 		refundedAt: {
 			type: Date,
 		},
+		emailNotifications: {
+			customer: {
+				status: {
+					type: String,
+					enum: ["pending", "sending", "sent", "failed", "skipped"],
+					default: "pending",
+				},
+				recipient: { type: String, trim: true, lowercase: true, default: "" },
+				attempts: { type: Number, default: 0 },
+				messageId: { type: String, default: null },
+				lastError: { type: String, default: "" },
+				lastAttemptAt: { type: Date, default: null },
+				sentAt: { type: Date, default: null },
+			},
+			host: {
+				status: {
+					type: String,
+					enum: ["pending", "sending", "sent", "failed", "skipped"],
+					default: "pending",
+				},
+				recipient: { type: String, trim: true, lowercase: true, default: "" },
+				attempts: { type: Number, default: 0 },
+				messageId: { type: String, default: null },
+				lastError: { type: String, default: "" },
+				lastAttemptAt: { type: Date, default: null },
+				sentAt: { type: Date, default: null },
+			},
+		},
 	},
 	{ timestamps: true },
 );
@@ -151,6 +179,14 @@ paymentSchema.index({ booking: 1 });
 paymentSchema.index({ booking: 1, status: 1 });
 paymentSchema.index({ user: 1, createdAt: -1 });
 paymentSchema.index({ status: 1, createdAt: -1 });
+
+paymentSchema.set("toJSON", {
+	transform: (_doc, ret) => {
+		delete ret.emailNotifications;
+		delete ret.__v;
+		return ret;
+	},
+});
 
 const Payment = mongoose.model("Payment", paymentSchema);
 module.exports = Payment;

@@ -85,7 +85,7 @@
 								<td class="text-secondary"><%= l.location %>, <%= l.country %></td>
 								<td>
 									<% if (l.owner) { %>
-										<span class="fw-semibold text-dark"><%= l.owner.username %></span>
+										<span class="fw-semibold text-dark"><%= l.owner.fullName || l.owner.username %></span>
 										<% if (l.owner.isSuperhost) { %>
 											<i class="fa-solid fa-crown ms-1 text-gold" title="Superhost" style="color: var(--gold);"></i>
 										<% } %>

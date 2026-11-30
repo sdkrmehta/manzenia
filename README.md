@@ -240,7 +240,23 @@ NODE_ENV=development
 PORT=8080
 DB_URL=mongodb://localhost:27017/manzenia
 SESSION_SECRET=your_super_secret_session_key
+
+# Resend Email Integration (OTP Verification & Booking Confirmations)
+RESEND_API_KEY=re_your_resend_api_key
+RESEND_SENDER_NAME=Manzenia
+RESEND_FROM_EMAIL=Manzenia <manzenia@surajdeepkumarmehta.dev>
+SUPPORT_EMAIL=manzenia@surajdeepkumarmehta.dev
+EMAIL_RETRY_ATTEMPTS=4
+EMAIL_RETRY_BASE_DELAY_MS=150
 ```
+
+#### Automated Booking Confirmation & Host Notification Emails
+
+After a Razorpay payment passes server-side cryptographic signature verification (`X-Razorpay-Signature` over the raw request body for webhooks, or HMAC-SHA256 + Razorpay API fetch for Payment Link / Order callbacks) and amount/currency/booking checks, Manzenia atomically confirms the reservation and sends two separate Resend emails:
+
+1. **Customer Booking Confirmation** (`Booking Confirmed! Your Manzenia Reservation is Successful`) — delivered to the customer's registered email address with guest name, hotel name and location, check-in/check-out dates, guest count, total amount paid and currency, booking/invoice references, `Successful` payment status, `Confirmed` booking status, and Manzenia support contact details.
+2. **Listing Owner Notification** (`New Hotel Booking Received – [Hotel Name]`) — dynamically resolves the booked listing's `owner` (`Listing -> owner -> User.email`) and delivers the reservation alert strictly to that owner's registered email address. `manzenia@surajdeepkumarmehta.dev` is used only as the sender/support identity and is never used as a fallback host recipient.
+3. **Reliability & Idempotency** — Atomic per-payment email tracking (`emailNotifications.customer` / `emailNotifications.host`) plus `WebhookEvent` deduplication prevents duplicate emails across concurrent callbacks and webhook replays; transient delivery errors retry with exponential backoff without ever rolling back a confirmed booking.
 
 ### 3. Database Seeding (Optional)
 If setting up a fresh database from scratch, seed the initial catalog of 30 properties:

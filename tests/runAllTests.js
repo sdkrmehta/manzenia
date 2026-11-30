@@ -104,6 +104,12 @@ const SUITES = [
 		title: "Email OTP, Customer Profile, Billing Address & Razorpay Links",
 		expectedTests: 14,
 	},
+	{
+		file: "phase18.test.js",
+		phase: "Phase 18",
+		title: "Booking Confirmation & Host Notification Email Pipeline",
+		expectedTests: 10,
+	},
 ];
 
 function runSuite(suite) {

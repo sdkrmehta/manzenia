@@ -168,7 +168,7 @@ class ReviewService {
 					sender: hostUser._id,
 					type: "host_reply",
 					title: `Host Replied to Your Review on ${listing.title}`,
-					message: `${hostUser.username || "The host"} responded: "${previewReply}"`,
+					message: `${hostUser.fullName || hostUser.username || "The host"} responded: "${previewReply}"`,
 					link: `/listings/${listing._id}`,
 					metadata: {
 						reviewId: review._id,

@@ -8,8 +8,10 @@ const {
 const Payment = require("../models/payment");
 const Booking = require("../models/booking");
 const BookingNightLock = require("../models/bookingNightLock");
+const Listing = require("../models/listing");
 const User = require("../models/user");
 const WebhookEvent = require("../models/webhookEvent");
+const EmailService = require("./email.service");
 const AppError = require("../utils/AppError");
 const env = require("../config/env");
 const {
@@ -731,7 +733,261 @@ class PaymentService {
 			atomicPayment.receiptNumber,
 		);
 
-		return { payment: atomicPayment, booking, idempotent: false };
+		if (
+			atomicPayment.gateway === "razorpay_payment_link" ||
+			atomicPayment.gateway === "razorpay"
+		) {
+			await this._sendBookingConfirmationEmails(booking, atomicPayment);
+		}
+
+		const refreshedPayment = await Payment.findById(atomicPayment._id);
+		return { payment: refreshedPayment || atomicPayment, booking, idempotent: false };
+	}
+
+	static _sanitizeErrorMessage(err) {
+		const raw = String(err?.message || "Unknown email delivery error");
+		return raw
+			.replace(/re_[a-zA-Z0-9_]+/g, "[REDACTED]")
+			.slice(0, 240);
+	}
+
+	static async _claimAndDispatchEmailChannel({
+		paymentId,
+		channel,
+		recipientEmail,
+		missingRecipientReason,
+		sendFn,
+		allowRetryFailed = false,
+	}) {
+		const eligibleStatuses = allowRetryFailed
+			? ["pending", "failed", null]
+			: ["pending", null];
+
+		const claimed = await Payment.findOneAndUpdate(
+			{
+				_id: paymentId,
+				status: { $in: PAID_STATUSES },
+				$or: [
+					{ [`emailNotifications.${channel}.status`]: { $in: eligibleStatuses } },
+					{ [`emailNotifications.${channel}.status`]: { $exists: false } },
+				],
+			},
+			{
+				$set: {
+					[`emailNotifications.${channel}.status`]: "sending",
+					[`emailNotifications.${channel}.recipient`]: recipientEmail || "",
+					[`emailNotifications.${channel}.lastAttemptAt`]: new Date(),
+				},
+			},
+			{ new: true },
+		);
+
+		if (!claimed) {
+			return { status: "duplicate_skipped" };
+		}
+
+		if (!recipientEmail) {
+			console.error(
+				`[EMAIL ERROR] Skipping ${channel} booking email for payment ${paymentId}: ${missingRecipientReason}`,
+			);
+			await Payment.updateOne(
+				{ _id: paymentId },
+				{
+					$set: {
+						[`emailNotifications.${channel}.status`]: "skipped",
+						[`emailNotifications.${channel}.recipient`]: "",
+						[`emailNotifications.${channel}.lastError`]: missingRecipientReason,
+					},
+				},
+			);
+			return { status: "skipped" };
+		}
+
+		try {
+			const delivery = await sendFn();
+			await Payment.updateOne(
+				{ _id: paymentId },
+				{
+					$set: {
+						[`emailNotifications.${channel}.status`]: "sent",
+						[`emailNotifications.${channel}.recipient`]: recipientEmail,
+						[`emailNotifications.${channel}.messageId`]: delivery?.id || null,
+						[`emailNotifications.${channel}.attempts`]: Number(delivery?.attempts) || 1,
+						[`emailNotifications.${channel}.lastError`]: "",
+						[`emailNotifications.${channel}.sentAt`]: new Date(),
+					},
+				},
+			);
+			return { status: "sent", messageId: delivery?.id || null };
+		} catch (err) {
+			const safeErr = this._sanitizeErrorMessage(err);
+			const attempts = Number(err?.attempts) || 1;
+			console.error(
+				`[EMAIL ERROR] Failed ${channel} booking email for payment ${paymentId} after ${attempts} attempt(s): ${safeErr}`,
+			);
+			await Payment.updateOne(
+				{ _id: paymentId },
+				{
+					$set: {
+						[`emailNotifications.${channel}.status`]: "failed",
+						[`emailNotifications.${channel}.recipient`]: recipientEmail,
+						[`emailNotifications.${channel}.attempts`]: attempts,
+						[`emailNotifications.${channel}.lastError`]: safeErr,
+					},
+				},
+			);
+			return { status: "failed", error: safeErr };
+		}
+	}
+
+	static async _sendBookingConfirmationEmails(booking, payment, options = {}) {
+		try {
+			if (!booking || !payment || !this.isPaidStatus(payment.status)) {
+				return;
+			}
+
+			const customerId =
+				booking.user && booking.user._id ? booking.user._id : booking.user;
+			const listingId =
+				booking.listing && booking.listing._id ? booking.listing._id : booking.listing;
+
+			const [customerUser, listingDoc] = await Promise.all([
+				customerId
+					? User.findById(customerId).select("email fullName username").lean()
+					: Promise.resolve(null),
+				listingId
+					? Listing.findById(listingId).select("title location country owner").lean()
+					: Promise.resolve(null),
+			]);
+
+			const ownerId =
+				listingDoc && listingDoc.owner
+					? listingDoc.owner._id || listingDoc.owner
+					: null;
+			const hostUser = ownerId
+				? await User.findById(ownerId).select("email fullName username").lean()
+				: null;
+
+			const rawCustomerEmail = normalizeEmail(customerUser?.email || "");
+			const customerEmail =
+				rawCustomerEmail && /^\S+@\S+\.\S+$/.test(rawCustomerEmail)
+					? rawCustomerEmail
+					: "";
+
+			const rawHostEmail = normalizeEmail(hostUser?.email || "");
+			const hostEmail =
+				rawHostEmail && /^\S+@\S+\.\S+$/.test(rawHostEmail)
+					? rawHostEmail
+					: "";
+
+			const customerName = String(
+				customerUser?.fullName ||
+					booking.billingAddress?.fullName ||
+					customerUser?.username ||
+					"Valued Traveler",
+			).trim();
+			const ownerName = String(
+				hostUser?.fullName || hostUser?.username || "Host",
+			).trim();
+
+			const hotelName = String(
+				listingDoc?.title || booking.listing?.title || "Hotel Listing",
+			).trim();
+			const hotelLocation = [
+				listingDoc?.location || booking.listing?.location,
+				listingDoc?.country || booking.listing?.country,
+			]
+				.filter(Boolean)
+				.join(", ");
+
+			const totalAmount = Number(payment.amount ?? booking.totalPrice ?? 0);
+			const currency = String(payment.currency || "INR").toUpperCase();
+			const baseUrl = String(env.APP_BASE_URL || "").replace(/\/+$/, "");
+			const receiptUrl = baseUrl ? `${baseUrl}/payments/receipt/${payment._id}` : "";
+			const hostReservationsUrl = baseUrl ? `${baseUrl}/bookings/host` : "";
+			const allowRetryFailed = Boolean(options.allowRetryFailed);
+
+			await Promise.allSettled([
+				this._claimAndDispatchEmailChannel({
+					paymentId: payment._id,
+					channel: "customer",
+					recipientEmail: customerEmail,
+					missingRecipientReason: "Customer account or registered email not found",
+					allowRetryFailed,
+					sendFn: () =>
+						EmailService.sendCustomerBookingConfirmationEmail({
+							to: customerEmail,
+							customerName,
+							hotelName,
+							hotelLocation,
+							checkIn: booking.checkIn,
+							checkOut: booking.checkOut,
+							totalNights: booking.totalNights,
+							guests: booking.guests,
+							totalAmount,
+							currency,
+							bookingId: booking._id,
+							referenceNumber: payment.receiptNumber,
+							paymentStatus: "Successful",
+							bookingStatus: "Confirmed",
+							receiptUrl,
+							supportEmail: env.SUPPORT_EMAIL,
+						}),
+				}),
+				this._claimAndDispatchEmailChannel({
+					paymentId: payment._id,
+					channel: "host",
+					recipientEmail: hostEmail,
+					missingRecipientReason:
+						"Listing owner or owner registered email could not be identified",
+					allowRetryFailed,
+					sendFn: () =>
+						EmailService.sendHostBookingNotificationEmail({
+							to: hostEmail,
+							ownerName,
+							customerName,
+							customerEmail: customerEmail || "Not available",
+							hotelName,
+							hotelLocation,
+							checkIn: booking.checkIn,
+							checkOut: booking.checkOut,
+							totalNights: booking.totalNights,
+							guests: booking.guests,
+							totalAmount,
+							currency,
+							bookingId: booking._id,
+							referenceNumber: payment.receiptNumber,
+							razorpayPaymentStatus: "Paid (Verified via Razorpay)",
+							bookingStatus: "Confirmed",
+							hostReservationsUrl,
+							supportEmail: env.SUPPORT_EMAIL,
+						}),
+				}),
+			]);
+		} catch (err) {
+			console.error(
+				`[EMAIL ERROR] Unexpected failure dispatching booking confirmation emails for payment ${payment?._id}: ${this._sanitizeErrorMessage(err)}`,
+			);
+		}
+	}
+
+	static async retryFailedBookingEmails(paymentId) {
+		if (!mongoose.Types.ObjectId.isValid(paymentId)) {
+			throw AppError.notFound("Invalid payment ID");
+		}
+		const payment = await Payment.findById(paymentId);
+		if (!payment) {
+			throw AppError.notFound("Payment not found");
+		}
+		if (!this.isPaidStatus(payment.status)) {
+			throw AppError.badRequest("Booking confirmation emails can only be sent for verified paid bookings");
+		}
+		const booking = await Booking.findById(payment.booking).populate("listing");
+		if (!booking) {
+			throw AppError.notFound("Associated booking not found");
+		}
+		await this._sendBookingConfirmationEmails(booking, payment, { allowRetryFailed: true });
+		return await Payment.findById(payment._id);
 	}
 
 	/**
@@ -835,11 +1091,17 @@ class PaymentService {
 			}
 
 			const expectedPaise = Math.round(payment.amount * 100);
+			if (Math.round(Number(booking.totalPrice) * 100) !== expectedPaise) {
+				throw AppError.badRequest("Payment amount does not match booking total");
+			}
 			if (!rpLink || rpLink.id !== razorpay_payment_link_id) {
-				throw new AppError(502, "Razorpay Payment Link verification returned mismatched entity");
+				throw AppError(502, "Razorpay Payment Link verification returned mismatched entity");
 			}
 			if (rpLink.reference_id && rpLink.reference_id !== payment.paymentLinkReferenceId) {
 				throw AppError.badRequest("Razorpay Payment Link reference mismatch");
+			}
+			if (rpLink.notes?.bookingId && String(rpLink.notes.bookingId) !== String(booking._id)) {
+				throw AppError.badRequest("Razorpay Payment Link booking ID mismatch");
 			}
 			if (rpLink.status !== "paid") {
 				throw AppError.badRequest(`Payment Link is not paid on Razorpay (status: ${rpLink.status})`);
@@ -877,6 +1139,12 @@ class PaymentService {
 				}
 				if ((rpPayment.currency || "INR").toUpperCase() !== payment.currency) {
 					throw AppError.badRequest("Razorpay payment currency mismatch");
+				}
+				if (rpPayment.order_id && payment.gatewayOrderId && rpPayment.order_id !== payment.gatewayOrderId) {
+					throw AppError.badRequest("Razorpay payment order ID mismatch");
+				}
+				if (rpPayment.notes?.bookingId && String(rpPayment.notes.bookingId) !== String(booking._id)) {
+					throw AppError.badRequest("Razorpay payment booking ID mismatch");
 				}
 			}
 
@@ -975,8 +1243,49 @@ class PaymentService {
 			return { payment: populatedAlready, booking, idempotent: true };
 		}
 
+		const expectedPaise = Math.round(payment.amount * 100);
+		if (Math.round(Number(booking.totalPrice) * 100) !== expectedPaise) {
+			throw AppError.badRequest("Payment amount does not match booking total");
+		}
+
+		let rpPayment = null;
+		if (env.RAZORPAY_KEY_ID && env.RAZORPAY_KEY_SECRET) {
+			const rpClient = this._getRazorpayClient();
+			if (rpClient.payments && typeof rpClient.payments.fetch === "function") {
+				try {
+					rpPayment = await rpClient.payments.fetch(razorpay_payment_id);
+				} catch (err) {
+					if (err?.statusCode !== 404) {
+						const gatewayMsg =
+							err?.error?.description || err?.message || "Unable to verify payment transaction with Razorpay";
+						throw new AppError(502, `Payment verification failed: ${gatewayMsg}`);
+					}
+				}
+			}
+			if (rpPayment) {
+				if (!["captured", "authorized"].includes(rpPayment.status)) {
+					throw AppError.badRequest(`Razorpay payment is not captured (status: ${rpPayment.status})`);
+				}
+				if (Number(rpPayment.amount) !== expectedPaise) {
+					throw AppError.badRequest("Razorpay payment amount mismatch");
+				}
+				if ((rpPayment.currency || "INR").toUpperCase() !== payment.currency) {
+					throw AppError.badRequest("Razorpay payment currency mismatch");
+				}
+				if (rpPayment.order_id && rpPayment.order_id !== razorpay_order_id) {
+					throw AppError.badRequest("Razorpay payment order ID mismatch");
+				}
+				if (rpPayment.notes?.bookingId && String(rpPayment.notes.bookingId) !== String(booking._id)) {
+					throw AppError.badRequest("Razorpay payment booking ID mismatch");
+				}
+			}
+		}
+
+		const methodDetails = this._extractRazorpayMethodDetails(rpPayment);
 		const confirmResult = await this._confirmPaidPayment(payment, booking, {
 			gatewayPaymentId: razorpay_payment_id,
+			gatewayOrderId: razorpay_order_id,
+			...methodDetails,
 			viaWebhook: false,
 			newStatus: "succeeded",
 		});
@@ -1336,6 +1645,12 @@ class PaymentService {
 			eventName === "payment.captured" ||
 			eventName === "order.paid"
 		) {
+			if (Math.round(Number(booking.totalPrice) * 100) !== expectedPaise) {
+				throw AppError.badRequest("Payment amount does not match booking total");
+			}
+			if (notesBookingId && String(notesBookingId) !== String(booking._id)) {
+				throw AppError.badRequest("Razorpay webhook booking ID mismatch");
+			}
 			if (eventName === "payment_link.paid") {
 				if (rpPaymentLink?.status !== "paid") {
 					throw AppError.badRequest(`Cannot confirm payment_link.paid with status '${rpPaymentLink?.status}'`);
@@ -1352,6 +1667,25 @@ class PaymentService {
 				) {
 					throw AppError.badRequest("Razorpay Payment Link paid amount mismatch");
 				}
+				if (
+					rpPaymentLink?.currency &&
+					rpPaymentLink.currency.toUpperCase() !== payment.currency
+				) {
+					throw AppError.badRequest("Razorpay Payment Link webhook currency mismatch");
+				}
+			}
+
+			if (rpPayment?.status && !["captured", "authorized"].includes(rpPayment.status)) {
+				throw AppError.badRequest(`Cannot confirm webhook with payment status '${rpPayment.status}'`);
+			}
+			if (rpPayment?.order_id && payment.gatewayOrderId && rpPayment.order_id !== payment.gatewayOrderId) {
+				throw AppError.badRequest("Razorpay webhook order ID mismatch");
+			}
+			if (rpOrder?.id && payment.gatewayOrderId && rpOrder.id !== payment.gatewayOrderId) {
+				throw AppError.badRequest("Razorpay webhook order ID mismatch");
+			}
+			if (rpOrder?.currency && rpOrder.currency.toUpperCase() !== payment.currency) {
+				throw AppError.badRequest("Razorpay webhook order currency mismatch");
 			}
 
 			const entityAmountPaise = rpPayment?.amount ?? rpOrder?.amount_paid ?? rpOrder?.amount;

@@ -107,7 +107,7 @@ class MessagingService {
 		try {
 			const NotificationService = require("./notification.service");
 			const User = require("../models/user");
-			const senderUser = await User.findById(senderId).select("username").lean();
+			const senderUser = await User.findById(senderId).select("username fullName").lean();
 			const previewBody =
 				body.trim().length > 60
 					? body.trim().substring(0, 57) + "..."
@@ -116,7 +116,7 @@ class MessagingService {
 				recipient: recipientId,
 				sender: senderId,
 				type: "new_message",
-				title: `New Message from ${senderUser ? senderUser.username : "a user"}`,
+				title: `New Message from ${senderUser ? senderUser.fullName || senderUser.username : "a user"}`,
 				message: previewBody,
 				link: `/messages/${conversation._id}`,
 				metadata: {

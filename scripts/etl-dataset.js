@@ -202,15 +202,23 @@ async function runETL() {
 
 	// Step 3: Ensure Default Host User & Reviewer Users
 	console.log("\n[3/5] Setting up host and traveler accounts...");
-	let hostUser = await User.findOne({ username: "manzenia_host" });
+	let hostUser = await User.findOne({
+		$or: [
+			{ email: "manzenia@surajdeepkumarmehta.dev" },
+			{ username: "manzenia" },
+		],
+	});
 	if (!hostUser) {
 		hostUser = new User({
-			email: "host@manzenia.local",
-			username: "manzenia_host",
+			email: "manzenia@surajdeepkumarmehta.dev",
+			fullName: "Manzenia",
+			username: "manzenia",
 			role: "host",
+			emailVerified: true,
+			emailVerifiedAt: new Date(),
 		});
 		await User.register(hostUser, "Password123!");
-		console.log("Created default host account: manzenia_host");
+		console.log("Created default host account: Manzenia (manzenia@surajdeepkumarmehta.dev)");
 	}
 
 	const reviewerUsernames = ["traveler_elena", "traveler_marcus", "traveler_chloe", "traveler_sam"];

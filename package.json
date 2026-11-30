@@ -21,6 +21,7 @@
 		"audit:kdf": "node scripts/audit-password-migration.js",
 		"test": "node tests/runAllTests.js",
 		"test:all": "node tests/runAllTests.js",
+		"test:phase18": "node tests/phase18.test.js",
 		"test:phase17": "node tests/phase17.test.js",
 		"test:phase16": "node tests/phase16.test.js",
 		"test:phase15": "node tests/phase15.test.js",

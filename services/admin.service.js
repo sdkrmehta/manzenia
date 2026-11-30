@@ -258,7 +258,7 @@ class AdminService {
 
 		const [listings, total] = await Promise.all([
 			Listing.find(query)
-				.populate("owner", "username email isSuperhost")
+				.populate("owner", "username fullName email isSuperhost")
 				.sort({ createdAt: -1 })
 				.skip(skip)
 				.limit(parsedLimit)

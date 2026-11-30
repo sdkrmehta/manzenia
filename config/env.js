@@ -133,7 +133,27 @@ const appBaseUrl = parseTrustedHttpUrl(
 );
 
 const resendApiKey = resolveEnvSecret("RESEND_API_KEY");
-const resendFromEmail = String(process.env.RESEND_FROM_EMAIL || "").trim();
+const resendSenderName = String(process.env.RESEND_SENDER_NAME || "Manzenia").trim() || "Manzenia";
+const rawResendFromEmail = String(process.env.RESEND_FROM_EMAIL || "").trim();
+const resendSenderEmail = String(process.env.RESEND_SENDER_EMAIL || "").trim();
+const resendFromEmail = rawResendFromEmail
+	? rawResendFromEmail.includes("<") && rawResendFromEmail.includes(">")
+		? rawResendFromEmail
+		: `${resendSenderName} <${rawResendFromEmail}>`
+	: resendSenderEmail
+		? `${resendSenderName} <${resendSenderEmail}>`
+		: "";
+const supportEmail =
+	String(process.env.SUPPORT_EMAIL || "manzenia@surajdeepkumarmehta.dev").trim() ||
+	"manzenia@surajdeepkumarmehta.dev";
+const emailRetryAttempts = Math.min(
+	6,
+	Math.max(1, parseInt(process.env.EMAIL_RETRY_ATTEMPTS, 10) || 4),
+);
+const emailRetryBaseDelayMs = Math.min(
+	5000,
+	Math.max(25, parseInt(process.env.EMAIL_RETRY_BASE_DELAY_MS, 10) || 150),
+);
 const resendBaseUrl = parseTrustedHttpUrl(
 	process.env.RESEND_BASE_URL,
 	"https://api.resend.com",
@@ -287,8 +307,13 @@ const env = {
 	PORT: port,
 	APP_BASE_URL: appBaseUrl,
 	RESEND_API_KEY: resendApiKey,
+	RESEND_SENDER_NAME: resendSenderName,
+	RESEND_SENDER_EMAIL: resendSenderEmail,
 	RESEND_FROM_EMAIL: resendFromEmail,
 	RESEND_BASE_URL: resendBaseUrl,
+	SUPPORT_EMAIL: supportEmail,
+	EMAIL_RETRY_ATTEMPTS: emailRetryAttempts,
+	EMAIL_RETRY_BASE_DELAY_MS: emailRetryBaseDelayMs,
 	OTP_HASH_SECRET: otpHashSecret,
 	OTP_TTL_SECONDS: otpTtlSeconds,
 	OTP_MAX_ATTEMPTS: otpMaxAttempts,

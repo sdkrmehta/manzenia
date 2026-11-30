@@ -21,13 +21,22 @@ async function main() {
 		process.exit(0);
 	}
 
-	// Find an existing user or fallback
-	let defaultUser = await User.findOne({});
+	// Find the Manzenia host account or create it as fallback
+	let defaultUser = await User.findOne({
+		$or: [
+			{ email: "manzenia@surajdeepkumarmehta.dev" },
+			{ username: "manzenia" },
+		],
+	});
 	if (!defaultUser) {
 		console.log("Creating default host user for seeded listings...");
 		defaultUser = new User({
-			email: "host@manzenia.local",
-			username: "manzenia_host",
+			email: "manzenia@surajdeepkumarmehta.dev",
+			fullName: "Manzenia",
+			username: "manzenia",
+			role: "host",
+			emailVerified: true,
+			emailVerifiedAt: new Date(),
 		});
 		await User.register(defaultUser, "Password123!");
 	}

@@ -151,7 +151,7 @@
 						</div>
 						<div>
 							<span class="text-muted small d-block">Hosted with Care by</span>
-							<h6 class="fw-bold text-dark mb-0"><%= listing.owner ? listing.owner.username : "Manzenia Host" %></h6>
+							<h6 class="fw-bold text-dark mb-0"><%= listing.owner ? (listing.owner.fullName || listing.owner.username) : "Manzenia" %></h6>
 						</div>
 					</div>
 					<% if (currUser && listing.owner && !currUser._id.equals(listing.owner._id)) { %>
@@ -809,7 +809,7 @@
 		<div class="modal-content border-0 shadow rounded-4 p-3">
 			<div class="modal-header border-0 pb-0">
 				<h5 class="modal-title fw-bold" id="contactHostModalLabel">
-					Message <%= listing.owner.username %>
+					Message <%= listing.owner.fullName || listing.owner.username %>
 				</h5>
 				<button type="button" class="btn-close shadow-none" data-bs-dismiss="modal" aria-label="Close"></button>
 			</div>
@@ -819,7 +819,7 @@
 					<p class="text-muted small mb-3">Ask about availability, check-in logistics, or property amenities.</p>
 					<div class="mb-3">
 						<label class="form-label small fw-semibold text-muted">Your Message</label>
-						<textarea name="message" class="form-control" rows="4" placeholder="Hi <%= listing.owner.username %>, I am planning a stay at <%= listing.title %> and had a quick question..." required></textarea>
+						<textarea name="message" class="form-control" rows="4" placeholder="Hi <%= listing.owner.fullName || listing.owner.username %>, I am planning a stay at <%= listing.title %> and had a quick question..." required></textarea>
 					</div>
 				</div>
 				<div class="modal-footer border-0 pt-0">
