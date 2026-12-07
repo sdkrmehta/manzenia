@@ -181,6 +181,211 @@ const PREFERENCE_JOI_SCHEMA = Joi.object({
 	summary: Joi.string().trim().max(300).allow("").default(""),
 });
 
+const ALLOWED_CHAT_INTENTS = [
+	"search",
+	"modify",
+	"remove_filter",
+	"alternatives",
+	"reset",
+	"greeting",
+	"clarify",
+];
+
+const ALLOWED_CLEAR_FIELDS = [
+	"destination",
+	"dates",
+	"checkIn",
+	"checkOut",
+	"stayNights",
+	"guests",
+	"bedrooms",
+	"minBudget",
+	"maxBudget",
+	"budget",
+	"propertyTypes",
+	"propertyType",
+	"categories",
+	"amenities",
+	"minRating",
+	"travelPurpose",
+	"keywords",
+];
+
+const CONVERSATION_TURN_RESPONSE_SCHEMA = {
+	type: Type.OBJECT,
+	properties: {
+		intent: {
+			type: Type.STRING,
+			description: `Conversation intent from: ${ALLOWED_CHAT_INTENTS.join(", ")}.`,
+		},
+		resetCriteria: {
+			type: Type.BOOLEAN,
+			description: "True only if user explicitly asks to start over or clear all previous criteria.",
+		},
+		clearFields: {
+			type: Type.ARRAY,
+			items: { type: Type.STRING },
+			description: `Fields the user explicitly asked to remove, from: ${ALLOWED_CLEAR_FIELDS.join(", ")}.`,
+		},
+		destination: {
+			type: Type.STRING,
+			nullable: true,
+			description: "New or updated city, region, or country mentioned in this message, or null if unchanged.",
+		},
+		keywords: {
+			type: Type.ARRAY,
+			items: { type: Type.STRING },
+			description: "Descriptive preferences (e.g. mountain view, quiet, lakefront, near beach).",
+		},
+		checkIn: {
+			type: Type.STRING,
+			nullable: true,
+			description: "Optional check-in date YYYY-MM-DD if explicitly provided or updated.",
+		},
+		checkOut: {
+			type: Type.STRING,
+			nullable: true,
+			description: "Optional check-out date YYYY-MM-DD if explicitly provided or updated.",
+		},
+		stayNights: {
+			type: Type.INTEGER,
+			nullable: true,
+			description: "Trip duration in days/nights (e.g. 'for three days' -> 3), or null.",
+		},
+		guests: {
+			type: Type.INTEGER,
+			nullable: true,
+			description: "Updated guest count if mentioned, or null.",
+		},
+		bedrooms: {
+			type: Type.INTEGER,
+			nullable: true,
+			description: "Updated bedroom count if mentioned, or null.",
+		},
+		minBudget: {
+			type: Type.NUMBER,
+			nullable: true,
+			description: "Updated minimum nightly budget in INR if mentioned, or null.",
+		},
+		maxBudget: {
+			type: Type.NUMBER,
+			nullable: true,
+			description: "Updated maximum nightly budget in INR if mentioned, or null.",
+		},
+		propertyTypes: {
+			type: Type.ARRAY,
+			items: { type: Type.STRING },
+			description: `Property types requested in this turn from: ${ALLOWED_PROPERTY_TYPES.join(", ")}.`,
+		},
+		categories: {
+			type: Type.ARRAY,
+			items: { type: Type.STRING },
+			description: `Categories requested in this turn from: ${ALLOWED_CATEGORIES.join(", ")}.`,
+		},
+		amenities: {
+			type: Type.ARRAY,
+			items: { type: Type.STRING },
+			description: `Amenities newly requested in this turn from: ${ALLOWED_AMENITIES.join(", ")}.`,
+		},
+		removedAmenities: {
+			type: Type.ARRAY,
+			items: { type: Type.STRING },
+			description: `Amenities user asked to remove from prior criteria from: ${ALLOWED_AMENITIES.join(", ")}.`,
+		},
+		minRating: {
+			type: Type.NUMBER,
+			nullable: true,
+			description: "Minimum guest rating (1.0 to 5.0) if mentioned.",
+		},
+		preferHighRating: {
+			type: Type.BOOLEAN,
+			description: "True if user mentions good/great/high reviews or top-rated stays.",
+		},
+		travelPurpose: {
+			type: Type.STRING,
+			nullable: true,
+			description: `Travel purpose from: ${ALLOWED_TRAVEL_PURPOSES.join(", ")}.`,
+		},
+		referencePropertyName: {
+			type: Type.STRING,
+			nullable: true,
+			description: "Specific listing title mentioned if asking for alternatives to a named property, or null.",
+		},
+		missingInfoQuestions: {
+			type: Type.ARRAY,
+			items: { type: Type.STRING },
+			description: "Up to 2 helpful, concise follow-up questions for missing trip details.",
+		},
+		assistantMessage: {
+			type: Type.STRING,
+			description:
+				"Friendly 1-2 sentence conversational acknowledgement focusing purely on preferences/questions. NEVER invent property names, prices, availability, or reviews.",
+		},
+	},
+	required: [
+		"intent",
+		"resetCriteria",
+		"clearFields",
+		"keywords",
+		"propertyTypes",
+		"categories",
+		"amenities",
+		"removedAmenities",
+		"preferHighRating",
+		"missingInfoQuestions",
+		"assistantMessage",
+	],
+};
+
+const CONVERSATION_TURN_JOI_SCHEMA = Joi.object({
+	intent: Joi.string()
+		.trim()
+		.lowercase()
+		.valid(...ALLOWED_CHAT_INTENTS)
+		.default("search"),
+	resetCriteria: Joi.boolean().default(false),
+	clearFields: Joi.array()
+		.items(
+			Joi.string()
+				.trim()
+				.valid(...ALLOWED_CLEAR_FIELDS),
+		)
+		.max(12)
+		.default([]),
+	destination: Joi.string().trim().max(120).allow(null, "").default(null),
+	keywords: Joi.array().items(Joi.string().trim().max(60)).max(12).default([]),
+	checkIn: Joi.string()
+		.trim()
+		.pattern(/^\d{4}-\d{2}-\d{2}$/)
+		.allow(null, "")
+		.default(null),
+	checkOut: Joi.string()
+		.trim()
+		.pattern(/^\d{4}-\d{2}-\d{2}$/)
+		.allow(null, "")
+		.default(null),
+	stayNights: Joi.number().integer().min(1).max(90).allow(null).default(null),
+	guests: Joi.number().integer().min(1).max(50).allow(null).default(null),
+	bedrooms: Joi.number().integer().min(1).max(20).allow(null).default(null),
+	minBudget: Joi.number().min(0).max(10000000).allow(null).default(null),
+	maxBudget: Joi.number().min(0).max(10000000).allow(null).default(null),
+	propertyTypes: Joi.array().items(Joi.string().trim().max(40)).max(10).default([]),
+	categories: Joi.array().items(Joi.string().trim().max(40)).max(12).default([]),
+	amenities: Joi.array().items(Joi.string().trim().max(60)).max(10).default([]),
+	removedAmenities: Joi.array().items(Joi.string().trim().max(60)).max(10).default([]),
+	minRating: Joi.number().min(0).max(5).allow(null).default(null),
+	preferHighRating: Joi.boolean().default(false),
+	travelPurpose: Joi.string()
+		.trim()
+		.lowercase()
+		.valid(...ALLOWED_TRAVEL_PURPOSES)
+		.allow(null, "")
+		.default(null),
+	referencePropertyName: Joi.string().trim().max(160).allow(null, "").default(null),
+	missingInfoQuestions: Joi.array().items(Joi.string().trim().max(220)).max(3).default([]),
+	assistantMessage: Joi.string().trim().max(500).allow("").default(""),
+});
+
 const MAX_QUOTA_ENTRIES = 5000;
 const clientCache = new Map();
 const userQuotaStore = new Map();
@@ -919,10 +1124,145 @@ class GeminiService {
 
 		return result;
 	}
+
+	/**
+	 * Conversational travel assistant turn parser: extracts structured criterion deltas,
+	 * filter removals/resets, follow-up questions, and an unhallucinated response acknowledgement
+	 * using conversation context.
+	 */
+	static async extractConversationTurn(userMessage, context = {}, options = {}) {
+		if (typeof userMessage !== "string" || !userMessage.trim()) {
+			return {
+				ok: false,
+				fallbackRequired: true,
+				code: "BAD_REQUEST",
+				message: "Conversation message cannot be empty.",
+			};
+		}
+
+		const safeHistory = Array.isArray(context.history)
+			? context.history
+					.slice(-6)
+					.map((turn) => ({
+						role: turn && turn.role === "assistant" ? "assistant" : "user",
+						text: String(turn && turn.text ? turn.text : "").slice(0, 350),
+					}))
+					.filter((t) => t.text)
+			: [];
+
+		const safeCriteria =
+			context.currentCriteria && typeof context.currentCriteria === "object"
+				? JSON.stringify(context.currentCriteria).slice(0, 700)
+				: "{}";
+
+		const activeListingsSummary = Array.isArray(context.shownListings)
+			? context.shownListings
+					.slice(0, 5)
+					.map((l) => ({
+						title: String(l.title || "").slice(0, 80),
+						location: String(l.location || "").slice(0, 60),
+						price: Number(l.price || 0),
+						propertyType: String(l.propertyType || "").slice(0, 40),
+					}))
+			: [];
+
+		const systemInstruction = [
+			"You are Manzenia's conversational travel assistant planner.",
+			"Understand multi-turn accommodation requests and return ONLY valid JSON matching the schema.",
+			"Support incremental updates (intent='modify'), filter removals (intent='remove_filter' using clearFields/removedAmenities), restarts (intent='reset', resetCriteria=true), alternatives requests (intent='alternatives'), greetings (intent='greeting'), and new searches (intent='search').",
+			"Only populate fields explicitly mentioned or changed in the latest user turn; keep unchanged fields null or empty.",
+			"Never fabricate property listings, IDs, prices, availability, or reviews.",
+			`Valid propertyTypes: ${ALLOWED_PROPERTY_TYPES.join(", ")}.`,
+			`Valid categories: ${ALLOWED_CATEGORIES.join(", ")}.`,
+			`Valid amenities: ${ALLOWED_AMENITIES.join(", ")}.`,
+			`Valid travelPurpose: ${ALLOWED_TRAVEL_PURPOSES.join(", ")}.`,
+		].join(" ");
+
+		const promptParts = [
+			`Active stay criteria: ${safeCriteria}`,
+		];
+		if (activeListingsSummary.length > 0) {
+			promptParts.push(
+				`Currently discussed properties: ${JSON.stringify(activeListingsSummary)}`,
+			);
+		}
+		if (safeHistory.length > 0) {
+			promptParts.push(`Recent messages: ${JSON.stringify(safeHistory)}`);
+		}
+		promptParts.push(`User message: ${userMessage.trim().slice(0, 1200)}`);
+
+		return this.generateStructuredJson({
+			prompt: promptParts.join("\n\n"),
+			systemInstruction,
+			responseSchema: CONVERSATION_TURN_RESPONSE_SCHEMA,
+			validator: (raw) => {
+				const { error, value } = CONVERSATION_TURN_JOI_SCHEMA.validate(raw, {
+					abortEarly: false,
+					stripUnknown: true,
+					convert: true,
+				});
+				if (error) {
+					return {
+						valid: false,
+						error: error.details.map((d) => d.message).join("; "),
+					};
+				}
+
+				const normalized = {
+					intent: value.intent,
+					resetCriteria: Boolean(value.resetCriteria),
+					clearFields: Array.from(new Set(value.clearFields || [])),
+					destination: value.destination ? value.destination.trim() : null,
+					keywords: Array.from(
+						new Set((value.keywords || []).map((k) => k.trim()).filter(Boolean)),
+					),
+					checkIn: value.checkIn || null,
+					checkOut: value.checkOut || null,
+					stayNights: value.stayNights ?? null,
+					guests: value.guests ?? null,
+					bedrooms: value.bedrooms ?? null,
+					minBudget: value.minBudget ?? null,
+					maxBudget: value.maxBudget ?? null,
+					propertyTypes: normalizeAllowedList(value.propertyTypes, PROPERTY_TYPE_LOOKUP),
+					categories: normalizeAllowedList(value.categories, CATEGORY_LOOKUP),
+					amenities: normalizeAllowedList(value.amenities, AMENITY_LOOKUP),
+					removedAmenities: normalizeAllowedList(value.removedAmenities, AMENITY_LOOKUP),
+					minRating: value.minRating ?? null,
+					preferHighRating: Boolean(value.preferHighRating),
+					travelPurpose: value.travelPurpose || null,
+					referencePropertyName: value.referencePropertyName
+						? value.referencePropertyName.trim()
+						: null,
+					missingInfoQuestions: (value.missingInfoQuestions || [])
+						.map((q) => q.trim())
+						.filter(Boolean),
+					assistantMessage: (value.assistantMessage || "").trim(),
+				};
+
+				if (
+					normalized.minBudget !== null &&
+					normalized.maxBudget !== null &&
+					normalized.minBudget > normalized.maxBudget
+				) {
+					const tmp = normalized.minBudget;
+					normalized.minBudget = normalized.maxBudget;
+					normalized.maxBudget = tmp;
+				}
+				if (normalized.checkIn && normalized.checkOut && normalized.checkOut <= normalized.checkIn) {
+					normalized.checkOut = null;
+				}
+
+				return { valid: true, value: normalized };
+			},
+			...options,
+		});
+	}
 }
 
 module.exports = GeminiService;
 module.exports.PREFERENCE_RESPONSE_SCHEMA = PREFERENCE_RESPONSE_SCHEMA;
 module.exports.PREFERENCE_JOI_SCHEMA = PREFERENCE_JOI_SCHEMA;
+module.exports.CONVERSATION_TURN_RESPONSE_SCHEMA = CONVERSATION_TURN_RESPONSE_SCHEMA;
+module.exports.CONVERSATION_TURN_JOI_SCHEMA = CONVERSATION_TURN_JOI_SCHEMA;
 module.exports.redactSensitive = redactSensitive;
 module.exports.parseJsonSafely = parseJsonSafely;

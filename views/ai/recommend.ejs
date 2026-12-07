@@ -42,7 +42,7 @@
 				Combine your budget, travel dates, and must-have amenities with natural-language preferences. Every recommendation links strictly to real, verified properties.
 			</p>
 		</div>
-		<div class="col-12 col-lg-4 text-lg-end">
+		<div class="col-12 col-lg-4 text-lg-end d-flex flex-wrap gap-2 justify-content-lg-end align-items-center">
 			<div class="ai-status-chip d-inline-flex align-items-center gap-2 px-3 py-2 rounded-pill" id="aiEngineStatusChip">
 				<span class="ai-status-dot <%= (aiStatus && aiStatus.available) ? 'is-online' : 'is-fallback' %>"></span>
 				<span class="small fw-medium">
@@ -53,6 +53,9 @@
 					<% } %>
 				</span>
 			</div>
+			<a href="/assistant" class="btn btn-sm btn-light rounded-pill px-3 fw-semibold">
+				<i class="fa-regular fa-comments me-1 text-primary"></i>Chat Assistant
+			</a>
 		</div>
 	</div>
 </section>

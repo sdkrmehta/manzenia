@@ -24,6 +24,7 @@
 		"test:ai:phase2": "node tests/ai-phase2-gemini.test.js",
 		"test:ai:phase3": "node tests/ai-phase3-engine.test.js",
 		"test:ai:phase4": "node tests/ai-phase4-form.test.js",
+		"test:ai:phase5": "node tests/ai-phase5-assistant.test.js",
 		"test:phase18": "node tests/phase18.test.js",
 		"test:phase17": "node tests/phase17.test.js",
 		"test:phase16": "node tests/phase16.test.js",

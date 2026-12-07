@@ -25,6 +25,7 @@ const notificationsRouter = require("./routes/notification");
 const adminRouter = require("./routes/admin");
 const userRouter = require("./routes/user");
 const aiRouter = require("./routes/ai");
+const assistantRouter = require("./routes/assistant");
 const apiV1Router = require("./routes/api/v1");
 const homeController = require("./controllers/home.controller");
 const { createHelmetConfig, createCorsConfig, apiLimiter, newsletterLimiter } = require("./config/security");
@@ -170,7 +171,7 @@ app.locals.filters = {};
 app.locals.csrfToken = "";
 app.locals.cspNonce = "";
 const assetHash = crypto.createHash("sha256");
-for (const assetRel of ["public/css/style.css", "public/css/rating.css", "public/js/script.js", "public/js/search.js", "public/js/listing-form.js", "public/js/listing-show.js", "public/js/auth-profile.js", "public/js/checkout.js", "public/js/ai-recommend.js"]) {
+for (const assetRel of ["public/css/style.css", "public/css/rating.css", "public/js/script.js", "public/js/search.js", "public/js/listing-form.js", "public/js/listing-show.js", "public/js/auth-profile.js", "public/js/checkout.js", "public/js/ai-recommend.js", "public/js/ai-assistant.js"]) {
 	try {
 		assetHash.update(fs.readFileSync(path.join(__dirname, assetRel)));
 	} catch {}
@@ -305,6 +306,7 @@ app.use("/messages", messagesRouter);
 app.use("/notifications", notificationsRouter);
 app.use("/admin", adminRouter);
 app.use("/recommendations", aiRouter);
+app.use("/assistant", assistantRouter);
 app.use("/", userRouter);
 
 // Mount REST API v1 with CORS & Rate Limiting

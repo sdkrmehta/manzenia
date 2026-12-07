@@ -2,7 +2,10 @@ const express = require("express");
 const router = express.Router();
 const wrapAsync = require("../../../utils/wrapAsync");
 const aiController = require("../../../controllers/ai.controller");
-const { validateAiRecommendation } = require("../../../middleware/validation.middleware");
+const {
+	validateAiRecommendation,
+	validateAiChatMessage,
+} = require("../../../middleware/validation.middleware");
 const { aiLimiter } = require("../../../config/security");
 
 /**
@@ -21,5 +24,28 @@ router.post(
 	validateAiRecommendation,
 	wrapAsync(aiController.postRecommendations),
 );
+
+/**
+ * GET /api/v1/ai/assistant
+ * Returns current session conversation history & interpreted stay criteria.
+ */
+router.get("/assistant", wrapAsync(aiController.getAssistantState));
+
+/**
+ * POST /api/v1/ai/assistant/message
+ * Handles multi-turn conversational accommodation requests & alternative property queries.
+ */
+router.post(
+	"/assistant/message",
+	aiLimiter,
+	validateAiChatMessage,
+	wrapAsync(aiController.postAssistantMessage),
+);
+
+/**
+ * POST /api/v1/ai/assistant/reset
+ * Clears conversational criteria & message history in session.
+ */
+router.post("/assistant/reset", wrapAsync(aiController.postAssistantReset));
 
 module.exports = router;

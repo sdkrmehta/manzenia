@@ -3044,3 +3044,110 @@ footer,
 	line-height: 1.45;
 }
 
+/* ==========================================================================
+   AI CONVERSATIONAL TRAVEL ASSISTANT UI (PHASE 5)
+   ========================================================================== */
+.ai-chat-shell {
+	display: flex;
+	flex-direction: column;
+	min-height: 620px;
+}
+
+.ai-chat-thread {
+	flex: 1 1 auto;
+	max-height: 620px;
+	overflow-y: auto;
+	background-color: #f8fafc;
+	border-radius: 1rem 1rem 0 0;
+}
+
+.ai-chat-turn {
+	display: flex;
+	flex-direction: column;
+}
+
+.ai-chat-turn.is-user {
+	align-items: flex-end;
+}
+
+.ai-chat-turn.is-assistant {
+	align-items: flex-start;
+}
+
+.ai-chat-bubble {
+	max-width: 92%;
+	padding: 0.85rem 1.05rem;
+	border-radius: 1rem;
+	box-shadow: 0 2px 8px rgba(15, 23, 42, 0.05);
+}
+
+.ai-bubble-user {
+	background: linear-gradient(135deg, var(--navy-900, #16243e), var(--forest-800, #1e463a));
+	color: #ffffff;
+	border-bottom-right-radius: 0.3rem;
+}
+
+.ai-bubble-assistant {
+	background-color: #ffffff;
+	color: var(--ink-900, #1f2937);
+	border: 1px solid var(--border-color, #e5e7eb);
+	border-bottom-left-radius: 0.3rem;
+	width: 100%;
+}
+
+.ai-chat-text {
+	font-size: 0.94rem;
+	line-height: 1.55;
+	white-space: pre-wrap;
+}
+
+.ai-active-chip {
+	background-color: #f1f5f9;
+	color: var(--navy-900, #16243e);
+	border: 1px solid #cbd5e1;
+	font-size: 0.78rem;
+}
+
+.ai-chip-remove {
+	font-size: 0.58rem;
+}
+
+.ai-prompt-chip,
+.ai-followup-chip {
+	font-size: 0.8rem;
+	transition: background-color 0.15s ease, transform 0.12s ease;
+}
+
+.ai-prompt-chip:hover,
+.ai-followup-chip:hover {
+	background-color: #eef2f7;
+	transform: translateY(-1px);
+}
+
+.ai-chat-composer {
+	border: 1px solid var(--border-color, #e5e7eb);
+	border-radius: 0.85rem;
+	background-color: #f8fafc;
+	padding: 0.25rem;
+}
+
+.ai-chat-composer textarea {
+	background: transparent;
+	resize: none;
+	font-size: 0.93rem;
+}
+
+.ai-chat-rec-card .ai-explanation-text {
+	font-size: 0.78rem;
+}
+
+@media (max-width: 991.98px) {
+	.ai-chat-thread {
+		max-height: 460px;
+	}
+	.ai-chat-shell {
+		min-height: 480px;
+	}
+}
+
+

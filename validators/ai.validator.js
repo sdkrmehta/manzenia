@@ -269,7 +269,40 @@ function preprocessRecommendationInput(raw = {}) {
 	};
 }
 
+const chatMessageSchema = Joi.object({
+	message: Joi.string().trim().max(800).allow("", null).optional().messages({
+		"string.max": "Message cannot exceed 800 characters",
+		"string.base": "Message must be valid text",
+	}),
+	referenceListingId: Joi.string()
+		.trim()
+		.pattern(/^[a-fA-F0-9]{24}$/)
+		.allow("", null)
+		.optional()
+		.messages({
+			"string.pattern.base": "Invalid reference listing ID",
+		}),
+	action: Joi.string()
+		.trim()
+		.lowercase()
+		.valid("message", "alternatives", "reset")
+		.default("message"),
+	limit: Joi.number().integer().min(1).max(6).default(4),
+}).custom((obj, helpers) => {
+	const msg = typeof obj.message === "string" ? obj.message.trim() : "";
+	const hasRef = Boolean(obj.referenceListingId && obj.referenceListingId.trim());
+	if (!msg && !hasRef && obj.action !== "reset") {
+		return helpers.message("Please enter a message or select a property");
+	}
+	return {
+		...obj,
+		message: msg,
+		referenceListingId: hasRef ? obj.referenceListingId.trim() : null,
+	};
+});
+
 module.exports = {
 	recommendationRequestSchema,
 	preprocessRecommendationInput,
+	chatMessageSchema,
 };
