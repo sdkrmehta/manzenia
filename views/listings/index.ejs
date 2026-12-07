@@ -81,8 +81,8 @@
 <div class="serp-toolbar my-3">
 	<!-- Top Row: Filters Button & Action Controls -->
 	<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 gap-md-3">
-		<!-- Main Filter Modal Trigger Button -->
-		<div>
+		<!-- Main Filter Modal Trigger & AI Finder Entry -->
+		<div class="d-flex flex-wrap align-items-center gap-2">
 			<button
 				type="button"
 				class="btn btn-forest-outline rounded-pill px-3 py-2 d-flex align-items-center text-nowrap shadow-sm"
@@ -95,6 +95,13 @@
 					<span class="badge bg-danger rounded-pill ms-2"><%= activeFilterCount %></span>
 				<% } %>
 			</button>
+			<a
+				href="/recommendations"
+				class="btn btn-outline-primary rounded-pill px-3 py-2 d-flex align-items-center text-nowrap shadow-sm"
+			>
+				<i class="fa-solid fa-wand-magic-sparkles me-2"></i>
+				<span class="fw-semibold">AI Stay Finder</span>
+			</a>
 		</div>
 
 		<!-- Right Side Controls: Sort & Tax Switch -->

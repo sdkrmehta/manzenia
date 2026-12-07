@@ -219,6 +219,39 @@ const newsletterLimiter = rateLimit({
 });
 
 /**
+ * AI Recommendation Endpoint Rate Limiter.
+ * Protects Gemini quota and recommendation compute resources.
+ */
+const aiLimiterStore = createRateLimitStore("rl:ai:");
+const aiLimiter = rateLimit({
+	windowMs: env.AI_RATE_LIMIT_WINDOW_MS || env.RATE_LIMIT_WINDOW_MS,
+	max: (req) => {
+		if (!env.isProduction && req.headers["x-test-rate-limit"]) {
+			return 4;
+		}
+		return Math.max(30, env.AI_MAX_REQUESTS_PER_USER || 20);
+	},
+	...(aiLimiterStore ? { store: aiLimiterStore } : {}),
+	passOnStoreError: true,
+	keyGenerator: (req) => {
+		if (req.user && req.user._id) {
+			return `ai-user:${req.user._id}`;
+		}
+		if (req.sessionID) {
+			return `ai-sess:${req.sessionID}`;
+		}
+		return `ai-ip:${req.ip || req.socket?.remoteAddress || "127.0.0.1"}`;
+	},
+	validate: { keyGeneratorIpFallback: false },
+	standardHeaders: true,
+	legacyHeaders: false,
+	message: {
+		status: "fail",
+		message: "Too many AI recommendation requests. Please try again shortly.",
+	},
+});
+
+/**
  * Email OTP Verification Attempts Rate Limiter (by IP + normalized email).
  */
 const otpVerifyLimiterStore = createRateLimitStore("rl:otp-verify:");
@@ -314,6 +347,7 @@ module.exports = {
 	apiLimiter,
 	authLimiter,
 	newsletterLimiter,
+	aiLimiter,
 	otpVerifyLimiter,
 	otpResendLimiter,
 };

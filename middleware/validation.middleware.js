@@ -15,6 +15,8 @@ const {
 	passwordChangeSchema,
 	sendMessageSchema,
 	inquirySchema,
+	recommendationRequestSchema,
+	preprocessRecommendationInput,
 } = require("../validators");
 const ExpressError = require("../utils/ExpressError");
 const { cleanupRequestUploads } = require("../config/storage");
@@ -241,6 +243,30 @@ module.exports.validateInquiry = (req, res, next) => {
 	if (error) {
 		const errMsg = error.details.map((el) => el.message).join(", ");
 		throw new ExpressError(400, errMsg);
+	}
+	next();
+};
+
+module.exports.validateAiRecommendation = (req, res, next) => {
+	const source = req.method === "GET" ? req.query : req.body;
+	const preprocessed = preprocessRecommendationInput(source);
+	const { error, value } = recommendationRequestSchema.validate(preprocessed, {
+		abortEarly: false,
+		stripUnknown: true,
+	});
+	if (error) {
+		const errMsg = error.details.map((el) => el.message).join(", ");
+		const err = new ExpressError(400, errMsg);
+		err.errors = error.details.map((el) => ({
+			field: el.path.join(".") || "form",
+			message: el.message,
+		}));
+		throw err;
+	}
+	if (req.method === "GET") {
+		req.validatedRecommendationQuery = value;
+	} else {
+		req.body = value;
 	}
 	next();
 };

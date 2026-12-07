@@ -25,6 +25,11 @@ const {
 	inquirySchema,
 } = require("./message.validator");
 
+const {
+	recommendationRequestSchema,
+	preprocessRecommendationInput,
+} = require("./ai.validator");
+
 module.exports = {
 	listingSchema,
 	reviewSchema,
@@ -43,4 +48,6 @@ module.exports = {
 	passwordChangeSchema,
 	sendMessageSchema,
 	inquirySchema,
+	recommendationRequestSchema,
+	preprocessRecommendationInput,
 };
