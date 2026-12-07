@@ -455,6 +455,62 @@ npm run test:ai:phase7   # Final integration, security/prompt-injection & perfor
 
 ---
 
+## AI-Powered Customer Support System (Independent Module)
+
+Manzenia includes an independent, multilingual (English & Hindi), 24/7 customer support system integrated across the platform while remaining **completely separate** from `/recommendations` and `/assistant`:
+
+- **Entry Points:** Floating bottom-right support widget (coexisting cleanly beside `.ai-floating-dock`), dedicated Support Center (`/support`), booking support desk (`/support#booking-assistance`), and customer/guest ticket tracking (`/support/tickets`, `/support/tickets/:ticketId`).
+- **Privacy & Security:** Outbound Gemini queries pass through `SupportPrivacyService` (redacting passwords, OTPs, card numbers, CVVs, UPI PINs, PAN/Aadhaar patterns, phone numbers, and emails before model inference). Guest ticket tracking uses high-entropy CSPRNG tokens stored HMAC-SHA256 hashed (`SUPPORT_GUEST_TOKEN_SECRET`). Private booking inspections, explicit-confirmation cancellations (`BookingService.cancelBooking` + `PaymentService.processRefund`), and notifications enforce strict session authentication, CSRF, and cross-user ownership isolation.
+- **Administrator Support Console (`/admin`):**
+  - `/admin/support/tickets` — Ticket queue, internal notes, public customer replies, status transitions, assignment, and priority escalation.
+  - `/admin/support/requests` — Review queue for ineligible cancellations, date-rescheduling (with live `BookingService.hasDateConflict` checks), payment failures, and refund disputes.
+  - `/admin/support/knowledge` — Bilingual EN/HI FAQ, policy, and troubleshooting guide CRUD with publish controls and live preview.
+  - `/admin/support/notifications` — Dashboard unread alerts, Resend email delivery history, and manual retry controls.
+  - `/admin/support/analytics` — Chatbot usage, language distribution, escalation/fallback rates, response latency, and scrubbed unresolved questions.
+  - `/admin/support/settings` — Public chatbot availability toggle, localized fallback messages, daily cap, and email alert triggers.
+
+### Customer Support Environment Variables
+
+Add to `.env` cleanly alongside existing Resend / MongoDB settings (see `.env.example`):
+
+```bash
+SUPPORT_CHATBOT_ENABLED=true
+SUPPORT_GEMINI_API_KEY=             # Optional separate Google Gemini key (falls back to GEMINI_API_KEY if empty)
+SUPPORT_GEMINI_MODEL=gemini-3.8-flash
+SUPPORT_CHATBOT_REQUEST_LIMIT=25    # Rolling-window chat rate limit
+SUPPORT_CHATBOT_DAILY_LIMIT=200
+SUPPORT_CHATBOT_TIMEOUT_MS=10000
+SUPPORT_CHATBOT_MAX_MESSAGE_LENGTH=1000
+SUPPORT_EMAIL_NOTIFICATIONS_ENABLED=true
+SUPPORT_ADMIN_NOTIFICATION_EMAIL=   # Falls back to SUPPORT_EMAIL if unset
+SUPPORT_GUEST_TOKEN_SECRET=         # 64+ hex secret for guest ticket HMAC token verification
+```
+
+### Customer Support Test Commands
+
+```bash
+npm run test:support:phase2   # Support Mongoose models, indexes, CSPRNG helpers & Joi schemas
+npm run test:support:phase3   # Knowledge Base CRUD, EN/HI seeding, caching & admin RBAC
+npm run test:support:phase4   # Gemini support engine, language detection, PII firewall & rate limiters
+npm run test:support:phase5   # Floating widget UI, /support SSR page, CSS/JS isolation & CSP hygiene
+npm run test:support:phase6   # Tickets lifecycle, guest tokens, internal notes, reopen & audit logs
+npm run test:support:phase7   # Booking eligibility, confirmed idempotent cancellation, refund & admin queue
+npm run test:support:phase8   # Resend email alerts, retry recovery, notifications feed & analytics
+npm run test:support:phase9   # End-to-end integration, security, prompt injection, IXSCAN & AI isolation audit
+npm run test:support:all      # Run Phases 2-9 customer support suites sequentially
+```
+
+### Troubleshooting Customer Support
+
+| Symptom | Cause & Resolution |
+| :--- | :--- |
+| Chatbot shows deterministic KB fallback instead of Gemini response | Either `SUPPORT_GEMINI_API_KEY` (and `GEMINI_API_KEY`) is unset, chatbot quota cooldown triggered, or upstream timed out. Grounded MongoDB KB + ticket escalation remain available 24/7. |
+| Email notifications marked `"skipped"` or `"failed"` | Ensure `RESEND_API_KEY` and verified `RESEND_FROM_EMAIL` are configured and `SUPPORT_EMAIL_NOTIFICATIONS_ENABLED=true`. Use **Retry Email** in `/admin/support/notifications` once resolved. |
+| Guest ticket lookup returns `403` | Guest enquiries require both Ticket ID (`TKT-...`) and the CSPRNG Access Token issued on creation. |
+| Cancellation button unavailable on `/support#booking-assistance` | Self-service cancellation is restricted to future active bookings prior to check-in. Past check-ins or completed stays submit an exception request to `/admin/support/requests`. |
+
+---
+
 ## License & Acknowledgments
 
 This project is licensed under the **ISC License**.
