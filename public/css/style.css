@@ -2928,6 +2928,7 @@ footer,
 }
 
 .ai-hero-title {
+	color: #ffffff !important;
 	font-family: var(--font-display, Georgia, serif);
 	font-weight: 700;
 	font-size: clamp(1.5rem, 2.5vw, 2.15rem);

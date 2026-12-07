@@ -27,18 +27,12 @@
 				<i class="fa-regular fa-comments text-warning"></i>
 				<span class="small fw-semibold">Conversational Travel Planner &bull; Verified Stays</span>
 			</div>
-			<h1 class="ai-hero-title mb-1">Manzenia AI Travel Assistant</h1>
+			<h1 class="ai-hero-title text-white mb-1">Manzenia AI Travel Assistant</h1>
 			<p class="mb-0 text-white-50 ai-hero-subtitle">
 				Describe your dream trip in plain language, refine preferences step by step, or ask for similar alternatives backed exclusively by live MongoDB listings.
 			</p>
 		</div>
 		<div class="col-12 col-lg-5 text-lg-end d-flex flex-wrap gap-2 justify-content-lg-end align-items-center">
-			<div class="ai-status-chip d-inline-flex align-items-center gap-2 px-3 py-2 rounded-pill">
-				<span class="ai-status-dot <%= (aiStatus && aiStatus.available) ? 'is-online' : 'is-fallback' %>"></span>
-				<span class="small fw-medium">
-					<%= (aiStatus && aiStatus.available) ? `Gemini (${aiStatus.model}) + Fallback` : 'Smart Rule-Based Assistant' %>
-				</span>
-			</div>
 			<a href="/recommendations" class="btn btn-sm btn-light rounded-pill px-3 fw-semibold">
 				<i class="fa-solid fa-sliders me-1 text-primary"></i>Structured Form
 			</a>
