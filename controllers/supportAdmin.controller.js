@@ -2,6 +2,7 @@ const SupportKnowledgeService = require("../services/supportKnowledge.service");
 const SupportFoundationService = require("../services/supportFoundation.service");
 const SupportTicketService = require("../services/supportTicket.service");
 const SupportBookingService = require("../services/supportBooking.service");
+const SupportNotificationService = require("../services/supportNotification.service");
 const ApiResponse = require("../utils/apiResponse");
 const {
 	SUPPORT_KB_TYPES,
@@ -671,6 +672,119 @@ class SupportAdminController {
 			}
 			return next(err);
 		}
+	}
+
+	/**
+	 * Web UI: Admin Support Notifications & Email Delivery History Console (/admin/support/notifications).
+	 */
+	static async renderNotifications(req, res) {
+		const filter = String(req.query.filter || "all").trim();
+		const page = Math.max(1, Number.parseInt(req.query.page, 10) || 1);
+		const notificationResult = await SupportNotificationService.listAdminNotifications({
+			filter,
+			page,
+			limit: 25,
+		});
+		return res.render("admin/support/notifications.ejs", {
+			notificationResult,
+			filter,
+		});
+	}
+
+	/**
+	 * API: Admin Support Notifications & Email Delivery History.
+	 */
+	static async apiListNotifications(req, res) {
+		const filter = String(req.query.filter || "all").trim();
+		const page = Math.max(1, Number.parseInt(req.query.page, 10) || 1);
+		const limit = Math.min(50, Math.max(1, Number.parseInt(req.query.limit, 10) || 25));
+		const result = await SupportNotificationService.listAdminNotifications({ filter, page, limit });
+		return ApiResponse.success(res, result, "Admin support notifications retrieved.");
+	}
+
+	/**
+	 * Web UI + API: Mark a single admin notification read.
+	 */
+	static async markNotificationRead(req, res) {
+		const notification = await SupportNotificationService.markNotificationRead(
+			req.params.id,
+			req.user,
+		);
+		if (isApiRequest(req)) {
+			return ApiResponse.success(res, { notification }, "Notification marked as read.");
+		}
+		req.flash("success", "Notification marked as read.");
+		return res.redirect("/admin/support/notifications");
+	}
+
+	/**
+	 * Web UI + API: Mark all admin support notifications read.
+	 */
+	static async markAllNotificationsRead(req, res) {
+		const result = await SupportNotificationService.markAllNotificationsRead({
+			role: "admin",
+			user: req.user,
+		});
+		if (isApiRequest(req)) {
+			return ApiResponse.success(res, result, "All admin support notifications marked as read.");
+		}
+		req.flash("success", `${result.modifiedCount} notification(s) marked as read.`);
+		return res.redirect("/admin/support/notifications");
+	}
+
+	/**
+	 * Web UI + API: Retry failed/skipped outbound support email delivery.
+	 */
+	static async retryNotificationEmail(req, res, next) {
+		try {
+			const notification = await SupportNotificationService.retryNotificationEmail(
+				req.params.id,
+				req.user,
+				{ ipAddress: req.ip },
+			);
+			if (isApiRequest(req)) {
+				return ApiResponse.success(
+					res,
+					{ notification },
+					`Email retry completed with status '${notification.emailDelivery?.status}'.`,
+				);
+			}
+			const deliveryStatus = notification.emailDelivery?.status || "unknown";
+			req.flash(
+				deliveryStatus === "sent" ? "success" : "error",
+				deliveryStatus === "sent"
+					? "Email delivery retry succeeded."
+					: `Email retry finished with status '${deliveryStatus}': ${notification.emailDelivery?.lastError || "Check Resend configuration."}`,
+			);
+			return res.redirect("/admin/support/notifications");
+		} catch (err) {
+			if (!isApiRequest(req) && err && err.statusCode === 400) {
+				req.flash("error", err.message);
+				return res.redirect("/admin/support/notifications");
+			}
+			return next(err);
+		}
+	}
+
+	/**
+	 * Web UI: Admin Customer Support & Unresolved Questions Analytics (/admin/support/analytics).
+	 */
+	static async renderAnalytics(req, res) {
+		const days = Math.min(365, Math.max(1, Number.parseInt(req.query.days, 10) || 30));
+		const analytics = await SupportNotificationService.getSupportAnalytics({ days });
+		return res.render("admin/support/analytics.ejs", {
+			analytics,
+			days,
+		});
+	}
+
+	/**
+	 * API: Admin Customer Support & Unresolved Questions Analytics.
+	 */
+	static async apiGetAnalytics(req, res) {
+		const days = Math.min(365, Math.max(1, Number.parseInt(req.query.days, 10) || 30));
+		const analytics = await SupportNotificationService.getSupportAnalytics({ days });
+		return ApiResponse.success(res, analytics, "Customer support analytics retrieved.");
 	}
 }
 

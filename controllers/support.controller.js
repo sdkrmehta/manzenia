@@ -3,6 +3,7 @@ const SupportKnowledgeService = require("../services/supportKnowledge.service");
 const SupportFoundationService = require("../services/supportFoundation.service");
 const SupportTicketService = require("../services/supportTicket.service");
 const SupportBookingService = require("../services/supportBooking.service");
+const SupportNotificationService = require("../services/supportNotification.service");
 const ApiResponse = require("../utils/apiResponse");
 const env = require("../config/env");
 const {
@@ -252,12 +253,17 @@ class SupportController {
 		};
 
 		let customerResult = null;
+		let customerNotifications = null;
 		if (req.user && req.user._id) {
-			customerResult = await SupportTicketService.listCustomerTickets(req.user, filters);
+			[customerResult, customerNotifications] = await Promise.all([
+				SupportTicketService.listCustomerTickets(req.user, filters),
+				SupportNotificationService.listCustomerNotifications(req.user, { limit: 8 }),
+			]);
 		}
 
 		return res.render("support/tickets.ejs", {
 			customerResult,
+			customerNotifications,
 			filters,
 			ticketStatuses: SUPPORT_TICKET_STATUSES,
 			ticketCategories: SUPPORT_TICKET_CATEGORIES,
@@ -518,6 +524,47 @@ class SupportController {
 			}
 			return next(err);
 		}
+	}
+
+	/**
+	 * GET /support/api/notifications & GET /api/v1/support/notifications
+	 * Signed-in customer's own support notification feed and unread count.
+	 */
+	static async listNotificationsApi(req, res) {
+		const data = await SupportNotificationService.listCustomerNotifications(req.user, {
+			limit: 20,
+		});
+		return ApiResponse.success(res, data, "Customer support notifications retrieved.");
+	}
+
+	/**
+	 * POST /support/notifications/:id/read & POST /support/api/notifications/:id/read
+	 */
+	static async markNotificationRead(req, res) {
+		const notification = await SupportNotificationService.markNotificationRead(
+			req.params.id,
+			req.user,
+		);
+		if (wantsJsonResponse(req)) {
+			return ApiResponse.success(res, { notification }, "Support notification marked as read.");
+		}
+		req.flash("success", "Notification marked as read.");
+		return res.redirect("/support/tickets");
+	}
+
+	/**
+	 * POST /support/notifications/read-all & POST /support/api/notifications/read-all
+	 */
+	static async markAllNotificationsRead(req, res) {
+		const result = await SupportNotificationService.markAllNotificationsRead({
+			role: "customer",
+			user: req.user,
+		});
+		if (wantsJsonResponse(req)) {
+			return ApiResponse.success(res, result, "All support notifications marked as read.");
+		}
+		req.flash("success", `${result.modifiedCount} notification(s) marked as read.`);
+		return res.redirect("/support/tickets");
 	}
 }
 

@@ -3,6 +3,7 @@ const SupportKnowledgeService = require("../services/supportKnowledge.service");
 const SupportFoundationService = require("../services/supportFoundation.service");
 const SupportTicketService = require("../services/supportTicket.service");
 const SupportBookingService = require("../services/supportBooking.service");
+const SupportNotificationService = require("../services/supportNotification.service");
 const ApiResponse = require("../utils/apiResponse");
 
 class AdminController {
@@ -10,12 +11,13 @@ class AdminController {
 	 * Web UI: Platform KPIs and Administration Dashboard.
 	 */
 	static async renderDashboard(req, res) {
-		const [metrics, supportKnowledge, supportSettings, supportTickets, supportRequests] = await Promise.all([
+		const [metrics, supportKnowledge, supportSettings, supportTickets, supportRequests, supportNotifications] = await Promise.all([
 			AdminService.getPlatformMetrics(),
 			SupportKnowledgeService.listKnowledgeAdmin({ limit: 1 }).catch(() => null),
 			SupportFoundationService.getSettings().catch(() => null),
 			SupportTicketService.listAdminTickets({ limit: 1 }).catch(() => null),
 			SupportBookingService.listAdminRequests({ limit: 1 }).catch(() => null),
+			SupportNotificationService.listAdminNotifications({ filter: "unread", limit: 5 }).catch(() => null),
 		]);
 		const supportSummary = {
 			publishedKnowledge: supportKnowledge?.stats?.published ?? 0,
@@ -24,6 +26,9 @@ class AdminController {
 			activeTickets: supportTickets?.stats?.active ?? 0,
 			urgentTickets: supportTickets?.stats?.urgentOpen ?? 0,
 			pendingRequests: supportRequests?.stats?.pendingAdmin ?? 0,
+			unreadNotifications: supportNotifications?.stats?.unread ?? 0,
+			failedEmails: supportNotifications?.stats?.emailFailed ?? 0,
+			recentNotifications: supportNotifications?.notifications ?? [],
 		};
 		res.render("admin/dashboard.ejs", { metrics, supportSummary });
 	}

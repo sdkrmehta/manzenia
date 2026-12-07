@@ -4,11 +4,11 @@ const Booking = require("../models/booking");
 const Payment = require("../models/payment");
 const User = require("../models/user");
 const SupportBookingRequest = require("../models/supportBookingRequest");
-const SupportNotification = require("../models/supportNotification");
 const SupportMessage = require("../models/supportMessage");
 const BookingService = require("./booking.service");
 const SupportFoundationService = require("./supportFoundation.service");
 const SupportTicketService = require("./supportTicket.service");
+const SupportNotificationService = require("./supportNotification.service");
 const AppError = require("../utils/AppError");
 const { supportBookingActionSchema } = require("../validators/support.validator");
 const {
@@ -462,7 +462,7 @@ class SupportBookingService {
 			eligibilitySnapshot: eligibility,
 		});
 
-		await SupportNotification.create({
+		await SupportNotificationService.dispatchNotification({
 			recipientRole: "admin",
 			eventType: "booking_request_pending",
 			priority: ticket.priority,
@@ -470,11 +470,16 @@ class SupportBookingService {
 			message: `${user.username || "Customer"} requested ${value.requestType} for ${stayTitle} (#${shortBookingId}).`,
 			link: `/admin/support/requests`,
 			ticket: ticket._id,
-			emailDelivery: { enabled: false, status: "pending" },
 			metadata: {
 				requestId: String(bookingReq._id),
 				bookingId: String(booking._id),
 				requestType: value.requestType,
+				ticketId: ticket.ticketId,
+			},
+			emailDetails: {
+				ticketId: ticket.ticketId,
+				category: ticket.category,
+				actorName: user.fullName || user.username || "Customer",
 			},
 		});
 
@@ -661,7 +666,7 @@ class SupportBookingService {
 			});
 		}
 
-		await SupportNotification.create({
+		await SupportNotificationService.dispatchNotification({
 			recipientRole: "customer",
 			recipientUser: bookingReq.user,
 			eventType: "booking_request_updated",
@@ -670,8 +675,15 @@ class SupportBookingService {
 			message: `Your ${bookingReq.requestType} request was updated to '${bookingReq.status}'.${cleanNote ? ` Admin note: ${cleanNote}` : ""}`,
 			link: bookingReq.ticket ? `/support/tickets/${bookingReq.ticket.ticketId}` : "/bookings",
 			ticket: bookingReq.ticket ? bookingReq.ticket._id : null,
-			emailDelivery: { enabled: false, status: "pending" },
-			metadata: { requestId: String(bookingReq._id), status: bookingReq.status },
+			metadata: {
+				requestId: String(bookingReq._id),
+				status: bookingReq.status,
+				...(bookingReq.ticket ? { ticketId: bookingReq.ticket.ticketId } : {}),
+			},
+			emailDetails: {
+				ticketId: bookingReq.ticket ? bookingReq.ticket.ticketId : "",
+				status: bookingReq.status,
+			},
 		});
 
 		await SupportFoundationService.recordAuditLog({

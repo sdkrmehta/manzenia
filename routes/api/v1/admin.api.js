@@ -52,4 +52,11 @@ router.post("/support/tickets/:ticketId/reply", wrapAsync(supportAdminController
 router.get("/support/requests", wrapAsync(supportAdminController.apiListBookingRequests));
 router.post("/support/requests/:id/decide", wrapAsync(supportAdminController.decideBookingRequest));
 
+// Customer Support Notifications & Analytics API (Phase 8)
+router.get("/support/notifications", wrapAsync(supportAdminController.apiListNotifications));
+router.post("/support/notifications/read-all", wrapAsync(supportAdminController.markAllNotificationsRead));
+router.post("/support/notifications/:id/read", wrapAsync(supportAdminController.markNotificationRead));
+router.post("/support/notifications/:id/retry-email", wrapAsync(supportAdminController.retryNotificationEmail));
+router.get("/support/analytics", wrapAsync(supportAdminController.apiGetAnalytics));
+
 module.exports = router;

@@ -33,6 +33,18 @@ router.post(
 	wrapAsync(supportController.postRequestBookingAssistance),
 );
 
+// Authenticated Customer Support Notifications (/support/notifications/*)
+router.post(
+	"/notifications/read-all",
+	isLoggedIn,
+	wrapAsync(supportController.markAllNotificationsRead),
+);
+router.post(
+	"/notifications/:id/read",
+	isLoggedIn,
+	wrapAsync(supportController.markNotificationRead),
+);
+
 // Public Support Chatbot & Knowledge JSON endpoints (/support/api/*)
 router.use("/api", supportApiRouter);
 

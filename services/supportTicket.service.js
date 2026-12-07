@@ -4,9 +4,9 @@ const Booking = require("../models/booking");
 const SupportTicket = require("../models/supportTicket");
 const SupportMessage = require("../models/supportMessage");
 const SupportConversation = require("../models/supportConversation");
-const SupportNotification = require("../models/supportNotification");
 const SupportFoundationService = require("./supportFoundation.service");
 const SupportLanguageService = require("./supportLanguage.service");
+const SupportNotificationService = require("./supportNotification.service");
 const AppError = require("../utils/AppError");
 const env = require("../config/env");
 const {
@@ -124,8 +124,7 @@ class SupportTicketService {
 			await linkedConversation.save();
 		}
 
-		// Persist admin dashboard alert (email dispatch & retries added cleanly in Phase 8)
-		const settings = await SupportFoundationService.getSettings();
+		// Persist admin dashboard alert & dispatch configured Resend emails
 		const eventType =
 			ticket.priority === "urgent"
 				? "urgent_ticket"
@@ -134,24 +133,49 @@ class SupportTicketService {
 					: isEscalated
 						? "ticket_escalated"
 						: "ticket_created";
+		const actorName = getSafeActorName(user, ticket.guestContact);
 
-		await SupportNotification.create({
+		await SupportNotificationService.dispatchNotification({
 			recipientRole: "admin",
-			recipientEmail: settings.adminNotificationEmail || env.SUPPORT_ADMIN_NOTIFICATION_EMAIL || "",
 			eventType,
 			priority: ticket.priority,
 			title: `[${ticket.priority.toUpperCase()}] New Support Ticket ${ticket.ticketId}`,
-			message: `${ticket.subject} (${ticket.category}) — ${getSafeActorName(user, ticket.guestContact)}`,
+			message: `${ticket.subject} (${ticket.category}) — ${actorName}`,
 			link: `/admin/support/tickets/${ticket.ticketId}`,
 			ticket: ticket._id,
-			emailDelivery: {
-				enabled: Boolean(settings.emailNotificationsEnabled),
-				status: "pending",
-			},
 			metadata: {
 				ticketId: ticket.ticketId,
 				category: ticket.category,
 				isGuest: ticket.isGuest,
+				actorName,
+			},
+			emailDetails: {
+				ticketId: ticket.ticketId,
+				subject: ticket.subject,
+				category: ticket.category,
+				actorName,
+			},
+		});
+
+		await SupportNotificationService.dispatchNotification({
+			recipientRole: ticket.isGuest ? "guest" : "customer",
+			recipientUser: ticket.user || null,
+			recipientEmail: ticket.isGuest ? ticket.guestContact?.email || "" : user?.email || "",
+			eventType: "ticket_created",
+			priority: ticket.priority,
+			title: `Support Ticket Received: ${ticket.ticketId}`,
+			message: `Your support request "${ticket.subject}" has been logged with status "${ticket.status}". Keep your Ticket ID${ticket.isGuest ? " and private Access Token" : ""} to track updates.`,
+			link: ticket.isGuest ? "/support#ticket-tracking" : `/support/tickets/${ticket.ticketId}`,
+			ticket: ticket._id,
+			metadata: {
+				ticketId: ticket.ticketId,
+				status: ticket.status,
+				category: ticket.category,
+			},
+			emailDetails: {
+				recipientName: actorName,
+				ticketId: ticket.ticketId,
+				status: ticket.status,
 			},
 		});
 
@@ -321,18 +345,20 @@ class SupportTicketService {
 			ipAddress,
 		});
 
-		const settings = await SupportFoundationService.getSettings();
-		await SupportNotification.create({
+		await SupportNotificationService.dispatchNotification({
 			recipientRole: "admin",
-			recipientEmail: settings.adminNotificationEmail || env.SUPPORT_ADMIN_NOTIFICATION_EMAIL || "",
 			eventType: "customer_reply",
 			priority: ticket.priority,
 			title: `Customer Reply on ${ticket.ticketId}`,
 			message: `${senderName} replied: ${value.body.slice(0, 140)}`,
 			link: `/admin/support/tickets/${ticket.ticketId}`,
 			ticket: ticket._id,
-			emailDelivery: { enabled: Boolean(settings.emailNotificationsEnabled), status: "pending" },
-			metadata: { ticketId: ticket.ticketId },
+			metadata: { ticketId: ticket.ticketId, category: ticket.category, actorName: senderName },
+			emailDetails: {
+				ticketId: ticket.ticketId,
+				category: ticket.category,
+				actorName: senderName,
+			},
 		});
 
 		return msg;
@@ -395,18 +421,20 @@ class SupportTicketService {
 		});
 
 		if (accessRole !== "admin") {
-			const settings = await SupportFoundationService.getSettings();
-			await SupportNotification.create({
+			await SupportNotificationService.dispatchNotification({
 				recipientRole: "admin",
-				recipientEmail: settings.adminNotificationEmail || env.SUPPORT_ADMIN_NOTIFICATION_EMAIL || "",
 				eventType: "ticket_reopened",
 				priority: ticket.priority,
 				title: `Ticket Reopened: ${ticket.ticketId}`,
 				message: `${senderName} reopened ticket ${ticket.ticketId}: ${note.slice(0, 140)}`,
 				link: `/admin/support/tickets/${ticket.ticketId}`,
 				ticket: ticket._id,
-				emailDelivery: { enabled: Boolean(settings.emailNotificationsEnabled), status: "pending" },
-				metadata: { ticketId: ticket.ticketId },
+				metadata: { ticketId: ticket.ticketId, category: ticket.category, actorName: senderName },
+				emailDetails: {
+					ticketId: ticket.ticketId,
+					category: ticket.category,
+					actorName: senderName,
+				},
 			});
 		}
 
@@ -570,7 +598,7 @@ class SupportTicketService {
 		}
 
 		if (statusChanged) {
-			await SupportNotification.create({
+			await SupportNotificationService.dispatchNotification({
 				recipientRole: ticket.isGuest ? "guest" : "customer",
 				recipientUser: ticket.user || null,
 				recipientEmail: ticket.isGuest ? ticket.guestContact?.email || "" : "",
@@ -578,10 +606,14 @@ class SupportTicketService {
 				priority: ticket.priority,
 				title: `Support Ticket ${ticket.ticketId} Status Updated`,
 				message: `Your support ticket status is now "${ticket.status}".`,
-				link: `/support/tickets/${ticket.ticketId}`,
+				link: ticket.isGuest ? "/support#ticket-tracking" : `/support/tickets/${ticket.ticketId}`,
 				ticket: ticket._id,
-				emailDelivery: { enabled: false, status: "pending" },
-				metadata: { status: ticket.status },
+				metadata: { ticketId: ticket.ticketId, status: ticket.status },
+				emailDetails: {
+					recipientName: ticket.isGuest ? ticket.guestContact?.fullName || "Guest" : "Customer",
+					ticketId: ticket.ticketId,
+					status: ticket.status,
+				},
 			});
 		}
 
@@ -650,7 +682,7 @@ class SupportTicketService {
 				});
 			}
 
-			await SupportNotification.create({
+			await SupportNotificationService.dispatchNotification({
 				recipientRole: ticket.isGuest ? "guest" : "customer",
 				recipientUser: ticket.user || null,
 				recipientEmail: ticket.isGuest ? ticket.guestContact?.email || "" : "",
@@ -658,10 +690,14 @@ class SupportTicketService {
 				priority: ticket.priority,
 				title: `New Support Reply on ${ticket.ticketId}`,
 				message: `Administrator replied: ${value.body.slice(0, 140)}`,
-				link: `/support/tickets/${ticket.ticketId}`,
+				link: ticket.isGuest ? "/support#ticket-tracking" : `/support/tickets/${ticket.ticketId}`,
 				ticket: ticket._id,
-				emailDelivery: { enabled: false, status: "pending" },
-				metadata: { ticketId: ticket.ticketId },
+				metadata: { ticketId: ticket.ticketId, status: ticket.status },
+				emailDetails: {
+					recipientName: ticket.isGuest ? ticket.guestContact?.fullName || "Guest" : "Customer",
+					ticketId: ticket.ticketId,
+					status: ticket.status,
+				},
 			});
 		}
 

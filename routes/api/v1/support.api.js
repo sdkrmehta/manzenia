@@ -67,4 +67,21 @@ router.post(
 	wrapAsync(supportController.postRequestBookingAssistance),
 );
 
+// Customer Support Notification APIs (Phase 8)
+router.get(
+	"/notifications",
+	requireSupportAuthJson,
+	wrapAsync(supportController.listNotificationsApi),
+);
+router.post(
+	"/notifications/read-all",
+	requireSupportAuthJson,
+	wrapAsync(supportController.markAllNotificationsRead),
+);
+router.post(
+	"/notifications/:id/read",
+	requireSupportAuthJson,
+	wrapAsync(supportController.markNotificationRead),
+);
+
 module.exports = router;

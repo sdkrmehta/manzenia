@@ -1,0 +1,194 @@
+<% layout("/layouts/boilerplate") %>
+
+<div class="container-wide py-4 my-2">
+	<!-- Header -->
+	<div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-4 pb-3 border-bottom">
+		<div>
+			<span class="badge rounded-pill bg-light text-forest border px-3 py-1 mb-2 small fw-semibold">
+				<i class="fa-solid fa-bell me-1"></i> Admin Support Operations
+			</span>
+			<h1 class="editorial-title h2 fw-bold mb-1 text-dark">
+				Support Alerts &amp; Email Delivery History
+			</h1>
+			<p class="text-muted small mb-0">
+				Track real-time ticket escalations, urgent complaints, pending booking exceptions, and Resend email delivery retries.
+			</p>
+		</div>
+		<div class="d-flex flex-wrap align-items-center gap-2">
+			<a href="/admin" class="btn btn-outline-secondary btn-sm rounded-pill px-3">
+				<i class="fa-solid fa-arrow-left me-1"></i> Admin Home
+			</a>
+			<a href="/admin/support/analytics" class="btn btn-forest-outline btn-sm rounded-pill px-3">
+				<i class="fa-solid fa-chart-line me-1"></i> Analytics
+			</a>
+			<a href="/admin/support/tickets" class="btn btn-forest-outline btn-sm rounded-pill px-3">
+				<i class="fa-solid fa-ticket me-1"></i> Tickets Queue
+			</a>
+			<a href="/admin/support/requests" class="btn btn-forest-outline btn-sm rounded-pill px-3">
+				<i class="fa-solid fa-calendar-check me-1"></i> Booking Requests
+			</a>
+			<a href="/admin/support/settings" class="btn btn-outline-secondary btn-sm rounded-pill px-3">
+				<i class="fa-solid fa-sliders me-1"></i> Settings
+			</a>
+			<% if (notificationResult.stats.unread > 0) { %>
+				<form action="/admin/support/notifications/read-all" method="POST">
+					<input type="hidden" name="_csrf" value="<%= csrfToken %>">
+					<button type="submit" class="btn btn-forest btn-sm rounded-pill px-3 fw-semibold">
+						<i class="fa-solid fa-check-double me-1"></i> Mark All Read
+					</button>
+				</form>
+			<% } %>
+		</div>
+	</div>
+
+	<!-- KPI Cards -->
+	<div class="row g-3 mb-4">
+		<div class="col-6 col-md-4 col-xl">
+			<div class="card border-0 shadow-sm rounded-4 h-100">
+				<div class="card-body py-3">
+					<div class="text-muted small text-uppercase fw-semibold">Total Alerts</div>
+					<div class="h3 fw-bold mb-0 font-tabular text-dark"><%= notificationResult.stats.total %></div>
+				</div>
+			</div>
+		</div>
+		<div class="col-6 col-md-4 col-xl">
+			<div class="card border-0 shadow-sm rounded-4 h-100">
+				<div class="card-body py-3">
+					<div class="text-muted small text-uppercase fw-semibold">Unread Alerts</div>
+					<div class="h3 fw-bold mb-0 font-tabular text-primary"><%= notificationResult.stats.unread %></div>
+				</div>
+			</div>
+		</div>
+		<div class="col-6 col-md-4 col-xl">
+			<div class="card border-0 shadow-sm rounded-4 h-100">
+				<div class="card-body py-3">
+					<div class="text-muted small text-uppercase fw-semibold">Urgent / High Unread</div>
+					<div class="h3 fw-bold mb-0 font-tabular text-danger"><%= notificationResult.stats.urgentUnread %></div>
+				</div>
+			</div>
+		</div>
+		<div class="col-6 col-md-6 col-xl">
+			<div class="card border-0 shadow-sm rounded-4 h-100">
+				<div class="card-body py-3">
+					<div class="text-muted small text-uppercase fw-semibold">Emails Sent</div>
+					<div class="h3 fw-bold mb-0 font-tabular text-success"><%= notificationResult.stats.emailSent %></div>
+				</div>
+			</div>
+		</div>
+		<div class="col-6 col-md-6 col-xl">
+			<div class="card border-0 shadow-sm rounded-4 h-100">
+				<div class="card-body py-3">
+					<div class="text-muted small text-uppercase fw-semibold">Failed Emails</div>
+					<div class="h3 fw-bold mb-0 font-tabular <%= notificationResult.stats.emailFailed > 0 ? 'text-danger' : 'text-secondary' %>"><%= notificationResult.stats.emailFailed %></div>
+				</div>
+			</div>
+		</div>
+	</div>
+
+	<!-- Filter Pills -->
+	<div class="d-flex flex-wrap gap-2 mb-4">
+		<a href="/admin/support/notifications?filter=all" class="btn btn-sm rounded-pill <%= filter === 'all' ? 'btn-forest' : 'btn-outline-secondary' %>">All Alerts</a>
+		<a href="/admin/support/notifications?filter=unread" class="btn btn-sm rounded-pill <%= filter === 'unread' ? 'btn-forest' : 'btn-outline-secondary' %>">Unread Only</a>
+		<a href="/admin/support/notifications?filter=failed_emails" class="btn btn-sm rounded-pill <%= filter === 'failed_emails' ? 'btn-danger' : 'btn-outline-danger' %>">Failed Email Deliveries</a>
+		<a href="/admin/support/notifications?filter=sent_emails" class="btn btn-sm rounded-pill <%= filter === 'sent_emails' ? 'btn-forest' : 'btn-outline-secondary' %>">Sent Emails</a>
+	</div>
+
+	<!-- Notification Cards -->
+	<% if (!notificationResult.notifications.length) { %>
+		<div class="card border-0 shadow-sm rounded-4 p-5 text-center">
+			<h2 class="h5 fw-bold text-dark mb-1">No matching support alerts</h2>
+			<p class="text-muted small mb-0">Try changing the filter or checking Support Tickets and Booking Requests.</p>
+		</div>
+	<% } else { %>
+		<div class="d-flex flex-column gap-3">
+			<% notificationResult.notifications.forEach((n) => { %>
+				<%
+					const delivery = n.emailDelivery || {};
+					const emailStatus = delivery.status || "pending";
+					const emailBadgeClass =
+						emailStatus === "sent"
+							? "bg-success-subtle text-success border border-success-subtle"
+							: emailStatus === "failed"
+								? "bg-danger-subtle text-danger border border-danger-subtle"
+								: "bg-secondary-subtle text-secondary-emphasis border border-secondary-subtle";
+				%>
+				<div class="card border-0 shadow-sm rounded-4 <%= n.isRead ? '' : 'border-start border-4 border-primary' %>">
+					<div class="card-body p-4">
+						<div class="d-flex flex-wrap align-items-start justify-content-between gap-3">
+							<div class="flex-grow-1">
+								<div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+									<% if (!n.isRead) { %>
+										<span class="badge rounded-pill bg-primary text-white">UNREAD</span>
+									<% } else { %>
+										<span class="badge rounded-pill bg-light text-muted border">READ</span>
+									<% } %>
+									<span class="badge rounded-pill <%= n.priority === 'urgent' ? 'bg-danger text-white' : (n.priority === 'high' ? 'bg-warning text-dark' : 'bg-secondary-subtle text-secondary-emphasis') %>">
+										<%= n.priority %>
+									</span>
+									<span class="badge rounded-pill bg-light text-forest border text-uppercase">
+										<%= String(n.eventType || "").replace(/_/g, " ") %>
+									</span>
+									<span class="badge rounded-pill <%= emailBadgeClass %>">
+										Email: <%= emailStatus %> (<%= delivery.attempts || 0 %> attempts)
+									</span>
+								</div>
+
+								<h2 class="h6 fw-bold text-dark mb-1"><%= n.title %></h2>
+								<p class="small text-secondary mb-2"><%= n.message %></p>
+
+								<div class="small text-muted d-flex flex-wrap gap-3">
+									<span>Created: <%= new Date(n.createdAt).toLocaleString("en-IN") %></span>
+									<% if (n.recipientEmail) { %>
+										<span>Email Target: <code><%= n.recipientEmail %></code></span>
+									<% } %>
+									<% if (delivery.messageId) { %>
+										<span>Resend ID: <code><%= delivery.messageId %></code></span>
+									<% } %>
+									<% if (delivery.lastError) { %>
+										<span class="text-danger">Note: <%= delivery.lastError %></span>
+									<% } %>
+								</div>
+							</div>
+
+							<div class="d-flex flex-wrap align-items-center gap-2">
+								<% if (n.link) { %>
+									<a href="<%= n.link %>" class="btn btn-outline-secondary btn-sm rounded-pill px-3">
+										<i class="fa-solid fa-arrow-up-right-from-square me-1"></i> Open Item
+									</a>
+								<% } %>
+								<% if (!n.isRead) { %>
+									<form action="/admin/support/notifications/<%= n._id %>/read" method="POST">
+										<input type="hidden" name="_csrf" value="<%= csrfToken %>">
+										<button type="submit" class="btn btn-forest-outline btn-sm rounded-pill px-3">
+											<i class="fa-solid fa-check me-1"></i> Mark Read
+										</button>
+									</form>
+								<% } %>
+								<% if (emailStatus !== "sent") { %>
+									<form action="/admin/support/notifications/<%= n._id %>/retry-email" method="POST">
+										<input type="hidden" name="_csrf" value="<%= csrfToken %>">
+										<button type="submit" class="btn btn-outline-danger btn-sm rounded-pill px-3">
+											<i class="fa-solid fa-rotate-right me-1"></i> Retry Email
+										</button>
+									</form>
+								<% } %>
+							</div>
+						</div>
+					</div>
+				</div>
+			<% }) %>
+		</div>
+
+		<% if (notificationResult.totalPages > 1) { %>
+			<nav class="mt-4 d-flex justify-content-center" aria-label="Support notifications pagination">
+				<ul class="pagination pagination-sm">
+					<% for (let p = 1; p <= notificationResult.totalPages; p++) { %>
+						<li class="page-item <%= p === notificationResult.page ? 'active' : '' %>">
+							<a class="page-link" href="/admin/support/notifications?page=<%= p %>&filter=<%= encodeURIComponent(filter) %>"><%= p %></a>
+						</li>
+					<% } %>
+				</ul>
+			</nav>
+		<% } %>
+	<% } %>
+</div>

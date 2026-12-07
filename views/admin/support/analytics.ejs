@@ -1,0 +1,255 @@
+<% layout("/layouts/boilerplate") %>
+
+<div class="container-wide py-4 my-2">
+	<!-- Header -->
+	<div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-4 pb-3 border-bottom">
+		<div>
+			<span class="badge rounded-pill bg-light text-forest border px-3 py-1 mb-2 small fw-semibold">
+				<i class="fa-solid fa-chart-line me-1"></i> Admin Support Operations
+			</span>
+			<h1 class="editorial-title h2 fw-bold mb-1 text-dark">
+				Chatbot, Ticket &amp; Unresolved-Questions Analytics
+			</h1>
+			<p class="text-muted small mb-0">
+				Monitor multilingual AI usage, fallback rates, administrator response times, email delivery health, and unresolved customer queries across the last <%= analytics.windowDays %> days.
+			</p>
+		</div>
+		<div class="d-flex flex-wrap align-items-center gap-2">
+			<a href="/admin" class="btn btn-outline-secondary btn-sm rounded-pill px-3">
+				<i class="fa-solid fa-arrow-left me-1"></i> Admin Home
+			</a>
+			<a href="/admin/support/notifications" class="btn btn-forest-outline btn-sm rounded-pill px-3">
+				<i class="fa-solid fa-bell me-1"></i> Support Alerts
+			</a>
+			<a href="/admin/support/tickets" class="btn btn-forest-outline btn-sm rounded-pill px-3">
+				<i class="fa-solid fa-ticket me-1"></i> Tickets Queue
+			</a>
+			<a href="/admin/support/requests" class="btn btn-forest-outline btn-sm rounded-pill px-3">
+				<i class="fa-solid fa-calendar-check me-1"></i> Booking Requests
+			</a>
+			<a href="/admin/support/knowledge" class="btn btn-forest-outline btn-sm rounded-pill px-3">
+				<i class="fa-solid fa-book-open me-1"></i> Knowledge Base
+			</a>
+		</div>
+	</div>
+
+	<!-- Time Window Switch -->
+	<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-4">
+		<div class="d-flex flex-wrap gap-2">
+			<a href="/admin/support/analytics?days=7" class="btn btn-sm rounded-pill <%= days === 7 ? 'btn-forest' : 'btn-outline-secondary' %>">Last 7 Days</a>
+			<a href="/admin/support/analytics?days=30" class="btn btn-sm rounded-pill <%= days === 30 ? 'btn-forest' : 'btn-outline-secondary' %>">Last 30 Days</a>
+			<a href="/admin/support/analytics?days=90" class="btn btn-sm rounded-pill <%= days === 90 ? 'btn-forest' : 'btn-outline-secondary' %>">Last 90 Days</a>
+		</div>
+		<a href="/admin/support/knowledge/new" class="btn btn-forest btn-sm rounded-pill px-3">
+			<i class="fa-solid fa-plus me-1"></i> Add FAQ to Address Gaps
+		</a>
+	</div>
+
+	<!-- KPI Row -->
+	<div class="row g-3 mb-4">
+		<div class="col-6 col-md-4 col-xl-2">
+			<div class="card border-0 shadow-sm rounded-4 h-100">
+				<div class="card-body py-3">
+					<div class="text-muted small text-uppercase fw-semibold">Conversations</div>
+					<div class="h3 fw-bold mb-0 font-tabular text-dark"><%= analytics.conversations.total %></div>
+					<div class="text-muted small font-tabular"><%= analytics.conversations.totalTurns %> turns</div>
+				</div>
+			</div>
+		</div>
+		<div class="col-6 col-md-4 col-xl-2">
+			<div class="card border-0 shadow-sm rounded-4 h-100">
+				<div class="card-body py-3">
+					<div class="text-muted small text-uppercase fw-semibold">Escalation Rate</div>
+					<div class="h3 fw-bold mb-0 font-tabular text-warning"><%= analytics.conversations.escalationRatePercent %>%</div>
+					<div class="text-muted small font-tabular"><%= analytics.conversations.escalated %> unresolved</div>
+				</div>
+			</div>
+		</div>
+		<div class="col-6 col-md-4 col-xl-2">
+			<div class="card border-0 shadow-sm rounded-4 h-100">
+				<div class="card-body py-3">
+					<div class="text-muted small text-uppercase fw-semibold">Fallback Rate</div>
+					<div class="h3 fw-bold mb-0 font-tabular text-secondary"><%= analytics.conversations.fallbackRatePercent %>%</div>
+					<div class="text-muted small font-tabular"><%= analytics.conversations.fallbackResponses %>/<%= analytics.conversations.assistantResponses %> replies</div>
+				</div>
+			</div>
+		</div>
+		<div class="col-6 col-md-4 col-xl-2">
+			<div class="card border-0 shadow-sm rounded-4 h-100">
+				<div class="card-body py-3">
+					<div class="text-muted small text-uppercase fw-semibold">Support Tickets</div>
+					<div class="h3 fw-bold mb-0 font-tabular text-primary"><%= analytics.tickets.total %></div>
+					<div class="text-muted small font-tabular"><%= analytics.tickets.resolved %> resolved</div>
+				</div>
+			</div>
+		</div>
+		<div class="col-6 col-md-4 col-xl-2">
+			<div class="card border-0 shadow-sm rounded-4 h-100">
+				<div class="card-body py-3">
+					<div class="text-muted small text-uppercase fw-semibold">Avg 1st Reply</div>
+					<div class="h3 fw-bold mb-0 font-tabular text-success">
+						<%= analytics.tickets.avgFirstResponseMinutes !== null ? `${analytics.tickets.avgFirstResponseMinutes}m` : "—" %>
+					</div>
+					<div class="text-muted small">Admin response</div>
+				</div>
+			</div>
+		</div>
+		<div class="col-6 col-md-4 col-xl-2">
+			<div class="card border-0 shadow-sm rounded-4 h-100">
+				<div class="card-body py-3">
+					<div class="text-muted small text-uppercase fw-semibold">Email Delivery</div>
+					<div class="h3 fw-bold mb-0 font-tabular text-dark"><%= analytics.emailHealth.sent %></div>
+					<div class="text-muted small font-tabular <%= analytics.emailHealth.failed > 0 ? 'text-danger fw-semibold' : '' %>">
+						<%= analytics.emailHealth.failed %> failed &bull; <%= analytics.emailHealth.skipped %> skipped
+					</div>
+				</div>
+			</div>
+		</div>
+	</div>
+
+	<!-- Distributions Grid -->
+	<div class="row g-4 mb-4">
+		<!-- Top Intents -->
+		<div class="col-12 col-lg-4">
+			<div class="card border-0 shadow-sm rounded-4 h-100">
+				<div class="card-body p-4">
+					<h2 class="h6 fw-bold text-dark text-uppercase mb-3">Top Customer Intents</h2>
+					<% if (!analytics.conversations.topIntents.length) { %>
+						<p class="small text-muted mb-0">No chatbot conversation intents logged in this window yet.</p>
+					<% } else { %>
+						<div class="d-flex flex-column gap-2">
+							<% analytics.conversations.topIntents.forEach((row) => { %>
+								<div class="d-flex justify-content-between align-items-center p-2 rounded-3 bg-light small">
+									<span class="fw-semibold text-dark"><%= row.intent.replace(/_/g, " ") %></span>
+									<span class="badge rounded-pill bg-white text-forest border font-tabular"><%= row.count %></span>
+								</div>
+							<% }) %>
+						</div>
+					<% } %>
+				</div>
+			</div>
+		</div>
+
+		<!-- Languages & Assistant Sources -->
+		<div class="col-12 col-lg-4">
+			<div class="card border-0 shadow-sm rounded-4 h-100">
+				<div class="card-body p-4">
+					<h2 class="h6 fw-bold text-dark text-uppercase mb-3">Languages &amp; AI Response Sources</h2>
+					<div class="small fw-semibold text-muted mb-2">Detected Conversation Languages</div>
+					<div class="d-flex flex-wrap gap-2 mb-3">
+						<% if (!analytics.conversations.byLanguage.length) { %>
+							<span class="small text-muted">No language metrics yet</span>
+						<% } else { %>
+							<% analytics.conversations.byLanguage.forEach((l) => { %>
+								<span class="badge rounded-pill bg-light text-dark border px-3 py-2 font-tabular text-uppercase">
+									<%= l.language %>: <%= l.count %>
+								</span>
+							<% }) %>
+						<% } %>
+					</div>
+
+					<div class="small fw-semibold text-muted mb-2">Assistant Grounding Sources</div>
+					<% if (!analytics.conversations.bySource.length) { %>
+						<p class="small text-muted mb-0">No assistant responses recorded yet.</p>
+					<% } else { %>
+						<div class="d-flex flex-column gap-2">
+							<% analytics.conversations.bySource.forEach((s) => { %>
+								<div class="d-flex justify-content-between align-items-center p-2 rounded-3 bg-light small">
+									<span class="fw-semibold text-dark text-uppercase"><%= s.source.replace(/_/g, " ") %></span>
+									<span class="badge rounded-pill bg-white text-dark border font-tabular"><%= s.count %></span>
+								</div>
+							<% }) %>
+						</div>
+					<% } %>
+				</div>
+			</div>
+		</div>
+
+		<!-- Tickets & Knowledge Base Coverage -->
+		<div class="col-12 col-lg-4">
+			<div class="card border-0 shadow-sm rounded-4 h-100">
+				<div class="card-body p-4">
+					<h2 class="h6 fw-bold text-dark text-uppercase mb-3">Ticket Categories &amp; Knowledge Coverage</h2>
+					<div class="d-flex flex-wrap gap-2 mb-3">
+						<span class="badge rounded-pill bg-success-subtle text-success border border-success-subtle px-3 py-2 font-tabular">
+							Published FAQs: <%= analytics.knowledge.publishedEntries %>/<%= analytics.knowledge.totalEntries %>
+						</span>
+						<span class="badge rounded-pill bg-info-subtle text-info-emphasis border border-info-subtle px-3 py-2 font-tabular">
+							Official Policies: <%= analytics.knowledge.officialPolicies %>
+						</span>
+					</div>
+
+					<div class="small fw-semibold text-muted mb-2">Tickets by Category</div>
+					<% if (!analytics.tickets.byCategory.length) { %>
+						<p class="small text-muted mb-0">No support tickets filed in this window.</p>
+					<% } else { %>
+						<div class="d-flex flex-column gap-2">
+							<% analytics.tickets.byCategory.forEach((c) => { %>
+								<div class="d-flex justify-content-between align-items-center p-2 rounded-3 bg-light small">
+									<span class="fw-semibold text-dark text-uppercase"><%= c.category.replace(/_/g, " ") %></span>
+									<span class="badge rounded-pill bg-white text-primary border font-tabular"><%= c.count %></span>
+								</div>
+							<% }) %>
+						</div>
+					<% } %>
+				</div>
+			</div>
+		</div>
+	</div>
+
+	<!-- Unresolved & Escalated Questions Queue -->
+	<div class="card border-0 shadow-sm rounded-4">
+		<div class="card-body p-4">
+			<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+				<div>
+					<h2 class="h5 fw-bold text-dark mb-1">Recent Unresolved &amp; Escalated Customer Questions</h2>
+					<p class="small text-muted mb-0">
+						Privacy-scrubbed queries that triggered administrator escalation or lacked a direct knowledge base match. Use these insights to expand your FAQ library.
+					</p>
+				</div>
+				<a href="/admin/support/knowledge/new" class="btn btn-forest-outline btn-sm rounded-pill px-3">
+					<i class="fa-solid fa-book-medical me-1"></i> Create FAQ Entry
+				</a>
+			</div>
+
+			<% if (!analytics.unresolvedQuestions.length) { %>
+				<p class="small text-muted mb-0">No unresolved chatbot conversations recorded during this time window.</p>
+			<% } else { %>
+				<div class="table-responsive">
+					<table class="table table-hover align-middle small mb-0">
+						<thead class="table-light">
+							<tr>
+								<th>Customer Question (Scrubbed)</th>
+								<th>Language</th>
+								<th>Detected Intent</th>
+								<th>Linked Ticket</th>
+								<th class="text-end">Activity</th>
+							</tr>
+						</thead>
+						<tbody>
+							<% analytics.unresolvedQuestions.forEach((q) => { %>
+								<tr>
+									<td class="fw-semibold text-dark"><%= q.question %></td>
+									<td><span class="badge rounded-pill bg-light text-dark border text-uppercase"><%= q.language %></span></td>
+									<td><span class="badge rounded-pill bg-warning-subtle text-warning-emphasis border border-warning-subtle"><%= q.intent %></span></td>
+									<td>
+										<% if (q.linkedTicket && q.linkedTicket.ticketId) { %>
+											<a href="/admin/support/tickets/<%= q.linkedTicket.ticketId %>" class="fw-semibold text-success text-decoration-none">
+												<code><%= q.linkedTicket.ticketId %></code> (<%= q.linkedTicket.status %>)
+											</a>
+										<% } else { %>
+											<span class="text-muted">Not converted</span>
+										<% } %>
+									</td>
+									<td class="text-end text-muted font-tabular">
+										<%= new Date(q.lastActivityAt).toLocaleString("en-IN") %>
+									</td>
+								</tr>
+							<% }) %>
+						</tbody>
+					</table>
+				</div>
+			<% } %>
+		</div>
+	</div>
+</div>

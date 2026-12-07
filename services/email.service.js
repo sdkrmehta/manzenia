@@ -514,6 +514,160 @@ class EmailService {
 			text,
 		});
 	}
+
+	/**
+	 * Build an administrator alert email for support tickets, customer replies, or booking exception requests.
+	 * Never includes guest access tokens or sensitive credentials.
+	 */
+	static buildSupportAdminAlertEmail({
+		eventType = "ticket_created",
+		priority = "medium",
+		ticketId = "",
+		title = "",
+		summary = "",
+		category = "general_enquiry",
+		actorName = "Customer",
+		actionUrl = "",
+		supportEmail = env.SUPPORT_EMAIL,
+	}) {
+		const cleanPriority = String(priority || "medium").trim().toUpperCase();
+		const cleanEvent = String(eventType || "ticket_created")
+			.replace(/_/g, " ")
+			.trim()
+			.toUpperCase();
+		const safeTitle = sanitizeHeaderValue(title || `Manzenia Support Alert (${ticketId || cleanEvent})`);
+		const safeSummary = String(summary || "").trim();
+		const safeActor = String(actorName || "Customer").trim();
+		const safeCategory = String(category || "general_enquiry").trim();
+		const safeTicketId = String(ticketId || "Support Queue").trim();
+
+		const isHighUrgency = priority === "urgent" || priority === "high";
+		const badgeBg = priority === "urgent" ? "#fee2e2" : isHighUrgency ? "#fef3c7" : "#e6f4ea";
+		const badgeColor = priority === "urgent" ? "#991b1b" : isHighUrgency ? "#92400e" : "#137333";
+
+		const rows = [
+			...(ticketId ? [{ label: "Ticket Reference", value: safeTicketId, highlight: true }] : []),
+			{ label: "Alert Type", value: cleanEvent },
+			{ label: "Priority", value: cleanPriority, highlight: isHighUrgency },
+			{ label: "Category", value: safeCategory },
+			{ label: "Submitted By", value: safeActor },
+			...(safeSummary ? [{ label: "Summary", value: safeSummary.slice(0, 320) }] : []),
+		];
+
+		const subject = `[Manzenia Support][${cleanPriority}] ${safeTitle}`;
+		const html = renderManzeniaEmailShell({
+			title: subject,
+			headerSubtitle: "Customer Support Operations Alert",
+			badgeText: cleanPriority,
+			badgeBg,
+			badgeColor,
+			heading: safeTitle,
+			introHtml: `A customer support event (<strong>${escapeHtml(cleanEvent)}</strong>) requires administrator attention on Manzenia.`,
+			rows,
+			ctaLabel: actionUrl ? "Open in Support Console" : "",
+			ctaUrl: actionUrl,
+			supportEmail,
+			footerNote: "Sent by Manzenia Customer Support System",
+		});
+
+		const text = [
+			`Manzenia Admin Support Alert [${cleanPriority}]`,
+			`Event: ${cleanEvent}`,
+			...(ticketId ? [`Ticket ID: ${safeTicketId}`] : []),
+			`Category: ${safeCategory}`,
+			`Submitted By: ${safeActor}`,
+			...(safeSummary ? ["", `Summary: ${safeSummary}`] : []),
+			...(actionUrl ? ["", `Review in Admin Console: ${actionUrl}`] : []),
+		].join("\n");
+
+		return { subject, html, text };
+	}
+
+	/**
+	 * Build a customer or guest email notification for ticket confirmations, admin replies, status updates, or booking decisions.
+	 */
+	static buildSupportCustomerNotificationEmail({
+		eventType = "ticket_created",
+		recipientName = "Customer",
+		ticketId = "",
+		title = "",
+		message = "",
+		status = "",
+		actionUrl = "",
+		supportEmail = env.SUPPORT_EMAIL,
+	}) {
+		const safeName = String(recipientName || "Customer").trim();
+		const cleanEvent = String(eventType || "ticket_created")
+			.replace(/_/g, " ")
+			.trim()
+			.toUpperCase();
+		const safeTitle = sanitizeHeaderValue(title || `Update on Support Request ${ticketId}`);
+		const safeMessage = String(message || "").trim();
+		const safeTicketId = String(ticketId || "").trim();
+		const safeStatus = String(status || "").trim();
+
+		const isResolved = eventType === "ticket_resolved" || safeStatus === "resolved";
+		const badgeBg = isResolved ? "#e6f4ea" : "#e0f2fe";
+		const badgeColor = isResolved ? "#137333" : "#075985";
+		const badgeLabel = safeStatus ? safeStatus.replace(/_/g, " ") : cleanEvent;
+
+		const rows = [
+			{ label: "Customer", value: safeName },
+			...(safeTicketId ? [{ label: "Support Ticket ID", value: safeTicketId, highlight: true }] : []),
+			...(safeStatus ? [{ label: "Current Status", value: safeStatus.replace(/_/g, " ").toUpperCase() }] : []),
+			...(safeMessage ? [{ label: "Update Details", value: safeMessage.slice(0, 450) }] : []),
+		];
+
+		const subject = safeTicketId
+			? `[Manzenia Support] ${safeTitle} (${safeTicketId})`
+			: `[Manzenia Support] ${safeTitle}`;
+
+		const html = renderManzeniaEmailShell({
+			title: subject,
+			headerSubtitle: "Customer Support Update",
+			badgeText: badgeLabel,
+			badgeBg,
+			badgeColor,
+			heading: safeTitle,
+			introHtml: `Hello <strong>${escapeHtml(safeName)}</strong>, here is an update regarding your customer support request with Manzenia.`,
+			rows,
+			ctaLabel: actionUrl ? "View Support Update" : "",
+			ctaUrl: actionUrl,
+			supportEmail,
+			footerNote: "Sent by Manzenia Customer Support",
+		});
+
+		const text = [
+			`Hello ${safeName},`,
+			"",
+			safeTitle,
+			...(safeTicketId ? [`Ticket ID: ${safeTicketId}`] : []),
+			...(safeStatus ? [`Current Status: ${safeStatus}`] : []),
+			...(safeMessage ? ["", safeMessage] : []),
+			...(actionUrl ? ["", `Track updates: ${actionUrl}`] : []),
+			"",
+			`Manzenia Support: ${supportEmail || env.SUPPORT_EMAIL}`,
+		].join("\n");
+
+		return { subject, html, text };
+	}
+
+	/**
+	 * Dispatch a customer support email notification using EmailService's retry-capable Resend client.
+	 */
+	static async sendSupportNotificationEmail({ to, mode = "admin", ...details }) {
+		const payload =
+			mode === "customer" || mode === "guest"
+				? this.buildSupportCustomerNotificationEmail(details)
+				: this.buildSupportAdminAlertEmail(details);
+
+		return await this.sendEmailWithRetry({
+			to,
+			subject: payload.subject,
+			html: payload.html,
+			text: payload.text,
+		});
+	}
 }
 
 module.exports = EmailService;
