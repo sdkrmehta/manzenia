@@ -301,6 +301,62 @@ const effectiveUploadStorage =
 			? "cloudinary"
 			: "local";
 
+function parseBooleanEnv(rawValue, defaultValue = true) {
+	if (rawValue === undefined || rawValue === null || String(rawValue).trim() === "") {
+		return defaultValue;
+	}
+	const normalized = String(rawValue).trim().toLowerCase();
+	if (["false", "0", "no", "off", "disabled"].includes(normalized)) {
+		return false;
+	}
+	if (["true", "1", "yes", "on", "enabled"].includes(normalized)) {
+		return true;
+	}
+	return defaultValue;
+}
+
+function isRealGeminiApiKey(val) {
+	if (typeof val !== "string") return false;
+	const t = val.trim();
+	return Boolean(
+		t &&
+			!/^your_gemini_/i.test(t) &&
+			!/^replace_with_/i.test(t) &&
+			!/^placeholder/i.test(t),
+	);
+}
+
+const rawGeminiApiKey = resolveEnvSecret("GEMINI_API_KEY");
+const geminiApiKey = isRealGeminiApiKey(rawGeminiApiKey) ? rawGeminiApiKey : "";
+const geminiModel =
+	String(process.env.GEMINI_MODEL || "gemini-3.8-flash").trim() || "gemini-3.8-flash";
+const geminiApiBase = parseTrustedHttpUrl(process.env.GEMINI_API_BASE, "", true);
+const aiRecommendationsEnabled = parseBooleanEnv(process.env.AI_RECOMMENDATIONS_ENABLED, true);
+const aiMaxRequestsPerUser = Math.max(
+	1,
+	parseInt(process.env.AI_MAX_REQUESTS_PER_USER, 10) || 20,
+);
+const aiRateLimitWindowMs = Math.max(
+	1000,
+	parseInt(process.env.AI_RATE_LIMIT_WINDOW_MS, 10) || 15 * 60 * 1000,
+);
+const aiRequestTimeoutMs = Math.min(
+	60000,
+	Math.max(100, parseInt(process.env.AI_REQUEST_TIMEOUT_MS, 10) || 10000),
+);
+const aiRetryAttempts = Math.min(
+	4,
+	Math.max(1, parseInt(process.env.AI_RETRY_ATTEMPTS, 10) || 2),
+);
+const aiRetryBaseDelayMs = Math.min(
+	5000,
+	Math.max(25, parseInt(process.env.AI_RETRY_BASE_DELAY_MS, 10) || 300),
+);
+const aiQuotaCooldownMs = Math.min(
+	600000,
+	Math.max(1000, parseInt(process.env.AI_QUOTA_COOLDOWN_MS, 10) || 60000),
+);
+
 const env = {
 	NODE_ENV: process.env.NODE_ENV || "development",
 	APP_NAME: String(process.env.APP_NAME || "Manzenia").trim() || "Manzenia",
@@ -389,6 +445,19 @@ const env = {
 		apiKey: cloudinaryApiKey,
 		apiSecret: cloudinaryApiSecret,
 	},
+
+	// Google Gemini & AI Recommendations (backend-only configuration)
+	GEMINI_API_KEY: geminiApiKey,
+	GEMINI_MODEL: geminiModel,
+	GEMINI_API_BASE: geminiApiBase,
+	isGeminiConfigured: Boolean(geminiApiKey),
+	AI_RECOMMENDATIONS_ENABLED: aiRecommendationsEnabled,
+	AI_MAX_REQUESTS_PER_USER: aiMaxRequestsPerUser,
+	AI_RATE_LIMIT_WINDOW_MS: aiRateLimitWindowMs,
+	AI_REQUEST_TIMEOUT_MS: aiRequestTimeoutMs,
+	AI_RETRY_ATTEMPTS: aiRetryAttempts,
+	AI_RETRY_BASE_DELAY_MS: aiRetryBaseDelayMs,
+	AI_QUOTA_COOLDOWN_MS: aiQuotaCooldownMs,
 };
 
 // Basic startup validation
