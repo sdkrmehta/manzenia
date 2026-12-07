@@ -365,7 +365,7 @@ async function runTests() {
 		assert(!jsRes.body.includes(FAKE_GEMINI_KEY), "Client script must not contain API key");
 		pass("GET /js/ai-recommend.js serves cleanly without credentials");
 
-		// 3. Preserve Home, Listings & Navbar integration
+		// 3. Preserve Home, Listings & Navbar integration + Verify Floating Dock & Profile Dropdown Cleanup
 		const homeRes = await client("/home");
 		assert.strictEqual(homeRes.status, 200);
 		assert(homeRes.body.includes('href="/recommendations"'), "Home page should link to /recommendations");
@@ -376,7 +376,31 @@ async function runTests() {
 		assert(listingsRes.body.includes('href="/recommendations"'), "Listings toolbar should link to /recommendations");
 		assert(listingsRes.body.includes('href="/listings">Hotels</a>'), "Navbar Hotels link must remain intact");
 		assert(!listingsRes.body.includes("Find Your Sanctuary"), "Listings page must keep existing header layout");
-		pass("Existing /home, /listings, and navbar functionality preserved alongside AI Stay Finder links");
+
+		// Verify profile dropdown excludes AI links while floating bottom-right dock renders both
+		const dropdownMatch = listingsRes.body.match(
+			/<ul[^>]*aria-labelledby="userDropdownMenu"[^>]*>([\s\S]*?)<\/ul>/,
+		);
+		assert(dropdownMatch && dropdownMatch[1], "Account dropdown menu must exist");
+		assert(
+			!dropdownMatch[1].includes("AI Stay Finder") &&
+				!dropdownMatch[1].includes("AI Travel Assistant") &&
+				!dropdownMatch[1].includes('href="/recommendations"') &&
+				!dropdownMatch[1].includes('href="/assistant"'),
+			"Guest account dropdown must NOT include AI Stay Finder or AI Travel Assistant",
+		);
+		assert(
+			dropdownMatch[1].includes('href="/login"') &&
+				dropdownMatch[1].includes('href="/listings/new"'),
+			"Guest account dropdown must preserve existing navigation items",
+		);
+		assert(
+			listingsRes.body.includes('class="ai-floating-dock no-print"') &&
+				listingsRes.body.includes('data-ai-fab="finder"') &&
+				listingsRes.body.includes('data-ai-fab="assistant"'),
+			"Bottom-right floating AI dock must render both stacked action buttons",
+		);
+		pass("Existing /home, /listings, profile dropdown, and floating bottom-right AI dock verified");
 
 		// 4. GET /api/v1/ai/status sanitized metadata
 		const statusRes = await client("/api/v1/ai/status");

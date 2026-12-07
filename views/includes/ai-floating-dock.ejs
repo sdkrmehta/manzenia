@@ -1,0 +1,28 @@
+<%
+  const dockPath = (typeof currentPath !== "undefined" && currentPath) ? currentPath : "";
+%>
+<!-- Bottom-Right Floating AI Recommendation Launcher -->
+<nav class="ai-floating-dock no-print" aria-label="AI Recommendations Quick Access">
+	<a
+		href="/recommendations"
+		class="ai-fab-btn ai-fab-finder <%= dockPath.startsWith('/recommendations') ? 'is-active' : '' %>"
+		data-ai-fab="finder"
+		title="AI Stay Finder"
+		aria-label="AI Stay Finder"
+		<%= dockPath.startsWith('/recommendations') ? 'aria-current="page"' : '' %>
+	>
+		<i class="fa-solid fa-wand-magic-sparkles" aria-hidden="true"></i>
+		<span class="ai-fab-tooltip" role="tooltip">AI Stay Finder</span>
+	</a>
+	<a
+		href="/assistant"
+		class="ai-fab-btn ai-fab-assistant <%= dockPath.startsWith('/assistant') ? 'is-active' : '' %>"
+		data-ai-fab="assistant"
+		title="AI Travel Assistant"
+		aria-label="AI Travel Assistant"
+		<%= dockPath.startsWith('/assistant') ? 'aria-current="page"' : '' %>
+	>
+		<i class="fa-solid fa-comment-dots" aria-hidden="true"></i>
+		<span class="ai-fab-tooltip" role="tooltip">AI Travel Assistant</span>
+	</a>
+</nav>

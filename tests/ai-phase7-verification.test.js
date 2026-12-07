@@ -315,6 +315,42 @@ async function runTests() {
 		assert(showRes.body.includes("Superb stay with helpful mountain view balcony"));
 		assert(showRes.body.includes("Similar Stays You Might Like"));
 
+		// Verify authenticated user dropdown removed AI links & floating dock renders tooltips + icons
+		const authDropdown = showRes.body.match(
+			/<ul[^>]*aria-labelledby="userDropdownMenu"[^>]*>([\s\S]*?)<\/ul>/,
+		);
+		assert(authDropdown && authDropdown[1], "Authenticated user dropdown must exist");
+		assert(
+			!authDropdown[1].includes("AI Stay Finder") &&
+				!authDropdown[1].includes("AI Travel Assistant") &&
+				!authDropdown[1].includes('href="/recommendations"') &&
+				!authDropdown[1].includes('href="/assistant"'),
+			"Authenticated user dropdown must NOT include AI Stay Finder or AI Travel Assistant",
+		);
+		assert(
+			authDropdown[1].includes('href="/profile"') &&
+				authDropdown[1].includes('href="/bookings"') &&
+				authDropdown[1].includes('action="/logout"'),
+			"Authenticated user dropdown must preserve all existing menu items",
+		);
+		assert(
+			showRes.body.includes('class="ai-floating-dock no-print"') &&
+				showRes.body.includes('href="/recommendations"') &&
+				showRes.body.includes('href="/assistant"') &&
+				showRes.body.includes('<span class="ai-fab-tooltip" role="tooltip">AI Stay Finder</span>') &&
+				showRes.body.includes('<span class="ai-fab-tooltip" role="tooltip">AI Travel Assistant</span>'),
+			"Bottom-right floating AI dock and tooltips must be present on authenticated pages",
+		);
+
+		const cssRes = await client("/css/style.css");
+		assert.strictEqual(cssRes.status, 200);
+		assert(
+			cssRes.body.includes(".ai-floating-dock") &&
+				cssRes.body.includes(".ai-fab-tooltip") &&
+				cssRes.body.includes("body:has(.mobile-pdp-sticky-bar) .ai-floating-dock"),
+			"Stylesheet must contain responsive bottom-right floating dock rules",
+		);
+
 		const recPage = await client("/recommendations");
 		assert.strictEqual(recPage.status, 200);
 		const csrf = recPage.body.match(/<meta name="csrf-token" content="([^"]+)"/)[1];
