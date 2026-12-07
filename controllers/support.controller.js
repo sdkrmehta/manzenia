@@ -2,6 +2,7 @@ const SupportChatService = require("../services/supportChat.service");
 const SupportKnowledgeService = require("../services/supportKnowledge.service");
 const SupportFoundationService = require("../services/supportFoundation.service");
 const SupportTicketService = require("../services/supportTicket.service");
+const SupportBookingService = require("../services/supportBooking.service");
 const ApiResponse = require("../utils/apiResponse");
 const env = require("../config/env");
 const {
@@ -73,7 +74,7 @@ class SupportController {
 			fromChat: req.query.fromChat === "1",
 		};
 
-		const [knowledgeResult, categoriesSummary, initialChatState, selectableBookings] = await Promise.all([
+		const [knowledgeResult, categoriesSummary, initialChatState, bookingOverview] = await Promise.all([
 			SupportKnowledgeService.searchKnowledge({
 				query: q,
 				category,
@@ -88,14 +89,17 @@ class SupportController {
 				user: req.user || null,
 				sessionKey: SupportChatService.buildSessionKey(req),
 			}),
-			SupportTicketService.getUserSelectableBookings(req.user || null),
+			req.user ? SupportBookingService.getCustomerBookingsWithEligibility(req.user) : Promise.resolve(null),
 		]);
+
+		const selectableBookings = bookingOverview ? bookingOverview.bookings : [];
 
 		return res.render("support/index.ejs", {
 			knowledgeResult,
 			categoriesSummary,
 			initialChatState,
 			selectableBookings,
+			bookingOverview,
 			ticketPrefill,
 			ticketCategories: SUPPORT_TICKET_CATEGORIES,
 			ticketPriorities: SUPPORT_TICKET_PRIORITIES,
@@ -169,6 +173,7 @@ class SupportController {
 			message: req.body.message || "",
 			languageHint: req.body.language || "",
 			action: req.body.action || "message",
+			confirmActionId: req.body.confirmActionId || "",
 			ipAddress: req.ip,
 		});
 		return ApiResponse.success(res, result, "Customer support response generated.");
@@ -384,6 +389,132 @@ class SupportController {
 			if (!wantsJsonResponse(req) && err && err.statusCode === 400) {
 				req.flash("error", err.message);
 				return res.redirect(`/support/tickets/${String(req.params.ticketId).trim().toUpperCase()}`);
+			}
+			return next(err);
+		}
+	}
+
+	/**
+	 * GET /support/api/booking-assistance/bookings & GET /api/v1/support/booking-assistance/bookings
+	 * Return signed-in customer's own bookings with live cancellation eligibility and request history.
+	 */
+	static async getBookingAssistanceList(req, res) {
+		const data = await SupportBookingService.getCustomerBookingsWithEligibility(req.user);
+		return ApiResponse.success(res, data, "Booking support details retrieved.");
+	}
+
+	/**
+	 * GET /support/api/booking-assistance/bookings/:bookingId & GET /api/v1/support/booking-assistance/bookings/:bookingId
+	 */
+	static async inspectBookingStatusApi(req, res) {
+		const data = await SupportBookingService.inspectBookingStatus(req.params.bookingId, req.user);
+		return ApiResponse.success(res, data, "Booking status and eligibility retrieved.");
+	}
+
+	/**
+	 * POST /support/booking-assistance/cancel & POST /support/api/booking-assistance/cancel & /api/v1/...
+	 * Execute confirmed eligible self-cancellation (or escalate ineligible cancellation cleanly).
+	 */
+	static async postCancelBookingAssistance(req, res, next) {
+		const confirmed =
+			req.body?.confirmed === true ||
+			req.body?.confirmed === "true" ||
+			req.body?.confirmed === "on" ||
+			req.body?.confirmed === "1";
+
+		try {
+			const result = await SupportBookingService.executeCancellation(
+				{
+					bookingId: req.body?.bookingId,
+					reason: req.body?.reason,
+					confirmed,
+					idempotencyKey: req.body?.idempotencyKey,
+				},
+				req.user,
+				{
+					ipAddress: req.ip,
+					conversationId: req.session?.supportConversationId || null,
+				},
+			);
+
+			if (wantsJsonResponse(req)) {
+				const msg = result.requiresConfirmation
+					? "Explicit confirmation required before cancelling booking."
+					: result.escalatedToAdmin
+						? `Automated cancellation is unavailable; admin review ticket ${result.ticket?.ticketId || ""} created.`
+						: "Booking cancelled successfully via support assistance.";
+				return ApiResponse.success(res, result, msg);
+			}
+
+			if (result.requiresConfirmation) {
+				req.flash("error", "Please confirm cancellation explicitly before submitting.");
+				return res.redirect("/support#booking-assistance");
+			}
+			if (result.escalatedToAdmin && result.ticket) {
+				req.flash("success", `Escalation ticket ${result.ticket.ticketId} submitted for administrator cancellation review.`);
+				return res.redirect(`/support/tickets/${result.ticket.ticketId}`);
+			}
+			req.flash("success", "Your booking has been cancelled and eligible refund processed cleanly.");
+			return res.redirect("/bookings");
+		} catch (err) {
+			if (!wantsJsonResponse(req) && err && (err.statusCode === 400 || err.statusCode === 502)) {
+				req.flash("error", err.message);
+				return res.redirect("/support#booking-assistance");
+			}
+			return next(err);
+		}
+	}
+
+	/**
+	 * POST /support/booking-assistance/request & POST /support/api/booking-assistance/request & /api/v1/...
+	 * Submit admin-reviewed reschedule, refund dispute, payment issue, or dispute request with linked ticket.
+	 */
+	static async postRequestBookingAssistance(req, res, next) {
+		const body = req.body || {};
+		const requestedDetails =
+			body.requestedDetails && typeof body.requestedDetails === "object"
+				? body.requestedDetails
+				: {
+						...(body.newCheckIn ? { newCheckIn: body.newCheckIn } : {}),
+						...(body.newCheckOut ? { newCheckOut: body.newCheckOut } : {}),
+						...(body.notes ? { notes: body.notes } : {}),
+					};
+
+		try {
+			const result = await SupportBookingService.submitAdminAssistanceRequest(
+				{
+					bookingId: body.bookingId,
+					requestType: body.requestType,
+					reason: body.reason,
+					idempotencyKey: body.idempotencyKey,
+					...(Object.keys(requestedDetails).length > 0 ? { requestedDetails } : {}),
+				},
+				req.user,
+				{
+					ipAddress: req.ip,
+					conversationId: req.session?.supportConversationId || null,
+				},
+			);
+
+			if (wantsJsonResponse(req)) {
+				return ApiResponse.created(
+					res,
+					result,
+					`Booking ${body.requestType} request submitted with ticket ${result.ticket?.ticketId || ""}.`,
+				);
+			}
+
+			req.flash(
+				"success",
+				`Booking assistance request submitted (Ticket ${result.ticket?.ticketId || ""}). Track administrator updates below.`,
+			);
+			return res.redirect(
+				result.ticket ? `/support/tickets/${result.ticket.ticketId}` : "/support#booking-assistance",
+			);
+		} catch (err) {
+			if (!wantsJsonResponse(req) && err && err.statusCode === 400) {
+				req.flash("error", err.message);
+				return res.redirect("/support#booking-assistance");
 			}
 			return next(err);
 		}

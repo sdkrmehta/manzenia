@@ -2,6 +2,7 @@ const AdminService = require("../services/admin.service");
 const SupportKnowledgeService = require("../services/supportKnowledge.service");
 const SupportFoundationService = require("../services/supportFoundation.service");
 const SupportTicketService = require("../services/supportTicket.service");
+const SupportBookingService = require("../services/supportBooking.service");
 const ApiResponse = require("../utils/apiResponse");
 
 class AdminController {
@@ -9,11 +10,12 @@ class AdminController {
 	 * Web UI: Platform KPIs and Administration Dashboard.
 	 */
 	static async renderDashboard(req, res) {
-		const [metrics, supportKnowledge, supportSettings, supportTickets] = await Promise.all([
+		const [metrics, supportKnowledge, supportSettings, supportTickets, supportRequests] = await Promise.all([
 			AdminService.getPlatformMetrics(),
 			SupportKnowledgeService.listKnowledgeAdmin({ limit: 1 }).catch(() => null),
 			SupportFoundationService.getSettings().catch(() => null),
 			SupportTicketService.listAdminTickets({ limit: 1 }).catch(() => null),
+			SupportBookingService.listAdminRequests({ limit: 1 }).catch(() => null),
 		]);
 		const supportSummary = {
 			publishedKnowledge: supportKnowledge?.stats?.published ?? 0,
@@ -21,6 +23,7 @@ class AdminController {
 			chatbotEnabled: supportSettings ? Boolean(supportSettings.chatbotEnabled) : true,
 			activeTickets: supportTickets?.stats?.active ?? 0,
 			urgentTickets: supportTickets?.stats?.urgentOpen ?? 0,
+			pendingRequests: supportRequests?.stats?.pendingAdmin ?? 0,
 		};
 		res.render("admin/dashboard.ejs", { metrics, supportSummary });
 	}

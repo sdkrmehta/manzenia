@@ -306,18 +306,61 @@
 			});
 		}
 
-		function sendCurrentMessage() {
-			if (!inputEl || isBusy) return;
-			var msgText = inputEl.value.trim();
-			if (!msgText) {
-				showError(
-					currentLang === "hi"
-						? "कृपया अपना सहायता प्रश्न लिखें।"
-						: "Please enter a customer support question."
-				);
-				return;
-			}
+		function appendPendingConfirmationCard(pending) {
+			if (!messagesEl || !pending || !pending.confirmActionId) return;
+			var card = document.createElement("div");
+			card.className = "p-2 mt-2 rounded-3 border bg-warning-subtle small";
 
+			var title = document.createElement("div");
+			title.className = "fw-semibold text-dark mb-1";
+			title.textContent =
+				currentLang === "hi"
+					? "बुकिंग रद्दीकरण की पुष्टि आवश्यक है"
+					: "Explicit Confirmation Required";
+			card.appendChild(title);
+
+			var sub = document.createElement("div");
+			sub.className = "text-secondary mb-2";
+			var stayName = String(pending.listingTitle || "Manzenia Stay");
+			sub.textContent =
+				currentLang === "hi"
+					? stayName + " के लिए रद्दीकरण और पात्र रिफंड की पुष्टि करें।"
+					: "Confirm cancelling " + stayName + " and processing any eligible refund.";
+			card.appendChild(sub);
+
+			var btnRow = document.createElement("div");
+			btnRow.className = "d-flex flex-wrap gap-2";
+
+			var confirmBtn = document.createElement("button");
+			confirmBtn.type = "button";
+			confirmBtn.className = "btn btn-danger btn-sm rounded-pill fw-semibold";
+			confirmBtn.setAttribute("data-mz-confirm-cancel", String(pending.confirmActionId));
+			confirmBtn.textContent =
+				currentLang === "hi"
+					? "रद्दीकरण की पुष्टि करें"
+					: "Confirm Booking Cancellation";
+			confirmBtn.addEventListener("click", function () {
+				if (isBusy) return;
+				confirmBtn.disabled = true;
+				var confirmPhrase = currentLang === "hi" ? "हाँ रद्द करें" : "Confirm cancel";
+				submitChatMessage(confirmPhrase, pending.confirmActionId);
+			});
+			btnRow.appendChild(confirmBtn);
+
+			var deskLink = document.createElement("a");
+			deskLink.href = "/support#booking-assistance";
+			deskLink.className = "btn btn-outline-secondary btn-sm rounded-pill";
+			deskLink.textContent =
+				currentLang === "hi" ? "बुकिंग सहायता पृष्ठ" : "Manage at Booking Desk";
+			btnRow.appendChild(deskLink);
+
+			card.appendChild(btnRow);
+			messagesEl.appendChild(card);
+			scrollMessages();
+		}
+
+		function submitChatMessage(msgText, confirmActionId) {
+			if (isBusy || !msgText) return;
 			hideError();
 			var ui = getLocalizedUiText(currentLang);
 
@@ -331,15 +374,18 @@
 					})
 				);
 			}
-			inputEl.value = "";
-			updateCharCount();
 			setBusy(true);
 
-			apiJson("POST", "/support/api/chat", {
+			var bodyPayload = {
 				message: msgText,
 				language: currentLang,
 				action: "message",
-			})
+			};
+			if (confirmActionId) {
+				bodyPayload.confirmActionId = String(confirmActionId);
+			}
+
+			apiJson("POST", "/support/api/chat", bodyPayload)
 				.then(function (res) {
 					setBusy(false);
 					if (!res.ok || !res.payload || !res.payload.data) {
@@ -355,6 +401,9 @@
 					}
 					updateStatusBanner(data.chatbotEnabled !== false, data.availabilityMessage);
 					renderThread(data.messages || []);
+					if (data.pendingConfirmation && data.pendingConfirmation.confirmActionId) {
+						appendPendingConfirmationCard(data.pendingConfirmation);
+					}
 					if (Array.isArray(data.followUpQuestions) && data.followUpQuestions.length) {
 						renderSuggestedPrompts(data.followUpQuestions);
 					}
@@ -366,6 +415,22 @@
 					setBusy(false);
 					showError(ui.networkError);
 				});
+		}
+
+		function sendCurrentMessage() {
+			if (!inputEl || isBusy) return;
+			var msgText = inputEl.value.trim();
+			if (!msgText) {
+				showError(
+					currentLang === "hi"
+						? "कृपया अपना सहायता प्रश्न लिखें।"
+						: "Please enter a customer support question."
+				);
+				return;
+			}
+			inputEl.value = "";
+			updateCharCount();
+			submitChatMessage(msgText);
 		}
 
 		function resetConversation() {

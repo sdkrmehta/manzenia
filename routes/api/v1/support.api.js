@@ -43,4 +43,28 @@ router.post(
 	wrapAsync(supportController.reopenTicket),
 );
 
+// Authenticated Booking Support, Cancellation & Dispute APIs (Phase 7)
+router.get(
+	"/booking-assistance/bookings",
+	requireSupportAuthJson,
+	wrapAsync(supportController.getBookingAssistanceList),
+);
+router.get(
+	"/booking-assistance/bookings/:bookingId",
+	requireSupportAuthJson,
+	wrapAsync(supportController.inspectBookingStatusApi),
+);
+router.post(
+	"/booking-assistance/cancel",
+	requireSupportAuthJson,
+	supportTicketLimiter,
+	wrapAsync(supportController.postCancelBookingAssistance),
+);
+router.post(
+	"/booking-assistance/request",
+	requireSupportAuthJson,
+	supportTicketLimiter,
+	wrapAsync(supportController.postRequestBookingAssistance),
+);
+
 module.exports = router;

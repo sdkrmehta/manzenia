@@ -3,6 +3,7 @@ const router = express.Router();
 const wrapAsync = require("../utils/wrapAsync");
 const supportController = require("../controllers/support.controller");
 const supportApiRouter = require("./api/v1/support.api");
+const { isLoggedIn } = require("../middleware");
 const { supportTicketLimiter } = require("../config/security");
 const ApiResponse = require("../utils/apiResponse");
 const env = require("../config/env");
@@ -17,6 +18,20 @@ router.post("/tickets", supportTicketLimiter, wrapAsync(supportController.create
 router.get("/tickets/:ticketId", wrapAsync(supportController.renderTicketDetail));
 router.post("/tickets/:ticketId/reply", supportTicketLimiter, wrapAsync(supportController.replyToTicket));
 router.post("/tickets/:ticketId/reopen", supportTicketLimiter, wrapAsync(supportController.reopenTicket));
+
+// Authenticated Booking Assistance SSR Form Handlers (/support/booking-assistance/*)
+router.post(
+	"/booking-assistance/cancel",
+	isLoggedIn,
+	supportTicketLimiter,
+	wrapAsync(supportController.postCancelBookingAssistance),
+);
+router.post(
+	"/booking-assistance/request",
+	isLoggedIn,
+	supportTicketLimiter,
+	wrapAsync(supportController.postRequestBookingAssistance),
+);
 
 // Public Support Chatbot & Knowledge JSON endpoints (/support/api/*)
 router.use("/api", supportApiRouter);

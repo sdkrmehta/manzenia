@@ -48,4 +48,8 @@ router.get("/support/tickets/:ticketId", wrapAsync(supportAdminController.apiGet
 router.patch("/support/tickets/:ticketId", wrapAsync(supportAdminController.updateTicket));
 router.post("/support/tickets/:ticketId/reply", wrapAsync(supportAdminController.replyToTicket));
 
+// Customer Support Booking Requests Review API (Phase 7)
+router.get("/support/requests", wrapAsync(supportAdminController.apiListBookingRequests));
+router.post("/support/requests/:id/decide", wrapAsync(supportAdminController.decideBookingRequest));
+
 module.exports = router;

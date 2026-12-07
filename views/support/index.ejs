@@ -21,6 +21,9 @@
 					<a href="#mzSupportPageChatCard" class="btn btn-light btn-sm rounded-pill px-3 fw-semibold">
 						<i class="fa-regular fa-comments me-1 text-success"></i> Chat with Support AI
 					</a>
+					<a href="#booking-assistance" class="btn btn-outline-light btn-sm rounded-pill px-3 fw-semibold">
+						<i class="fa-solid fa-calendar-check me-1"></i> Booking &amp; Refund Help
+					</a>
 					<a href="#mzSupportKnowledgeSection" class="btn btn-outline-light btn-sm rounded-pill px-3 fw-semibold">
 						<i class="fa-solid fa-book-open me-1"></i> Browse FAQs
 					</a>
@@ -275,6 +278,239 @@
 			</div>
 		</div>
 	</div>
+
+	<!-- Authenticated Booking Support, Cancellation, Reschedule & Refund Desk -->
+	<section id="booking-assistance" class="pt-2 pb-5">
+		<div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-3">
+			<div>
+				<h2 class="editorial-title h3 fw-bold text-dark mb-1">Booking, Cancellation, Rescheduling &amp; Refund Desk</h2>
+				<p class="text-muted small mb-0">
+					Inspect booking eligibility, explicitly confirm self-service cancellations, or request verified admin review for date changes and payment issues.
+				</p>
+			</div>
+			<% if (currUser) { %>
+				<a href="/bookings" class="btn btn-forest-outline btn-sm rounded-pill px-3">
+					<i class="fa-solid fa-suitcase-rolling me-1"></i> Open Full Bookings Page
+				</a>
+			<% } %>
+		</div>
+
+		<% if (!currUser) { %>
+			<div class="card border-0 shadow-sm rounded-4 p-4">
+				<div class="d-flex flex-wrap align-items-center justify-content-between gap-3">
+					<div>
+						<h3 class="h6 fw-bold text-dark mb-1">
+							<i class="fa-solid fa-lock me-2 text-success"></i>Sign in required for private booking assistance
+						</h3>
+						<p class="small text-muted mb-0">
+							To protect your privacy, individual booking status, refund progress, cancellation confirmation, and rescheduling requests are only shown after signing into your Manzenia account.
+						</p>
+					</div>
+					<a href="/login" class="btn btn-forest btn-sm rounded-pill px-4 fw-semibold">
+						<i class="fa-solid fa-right-to-bracket me-1"></i> Sign In to Account
+					</a>
+				</div>
+			</div>
+		<% } else { %>
+			<%
+				const myBookings = (bookingOverview && Array.isArray(bookingOverview.bookings)) ? bookingOverview.bookings : [];
+				const myBookingRequests = (bookingOverview && Array.isArray(bookingOverview.requests)) ? bookingOverview.requests : [];
+			%>
+			<div class="row g-4 align-items-start">
+				<!-- Owned Bookings & Cancellation Eligibility -->
+				<div class="col-12 col-lg-7">
+					<div class="card border-0 shadow-sm rounded-4">
+						<div class="card-body p-4">
+							<h3 class="h6 fw-bold text-dark text-uppercase mb-3">
+								<i class="fa-solid fa-calendar-check me-2 text-success"></i>Your Bookings &amp; Cancellation Eligibility
+							</h3>
+							<% if (!myBookings.length) { %>
+								<p class="small text-muted mb-0">
+									You do not have any bookings yet. <a href="/listings" class="text-success fw-semibold text-decoration-none">Browse verified stays &rarr;</a>
+								</p>
+							<% } else { %>
+								<div class="d-flex flex-column gap-3">
+									<% myBookings.slice(0, 6).forEach((b) => { %>
+										<%
+											const elig = b.eligibility || {};
+											const listingTitle = (b.listing && b.listing.title) || "Manzenia Stay";
+											const cancelIdemKey = `ssr-cancel-${b._id}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+										%>
+										<div class="p-3 rounded-3 border bg-light-subtle">
+											<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-1">
+												<span class="fw-bold text-dark"><%= listingTitle %></span>
+												<div class="d-flex flex-wrap gap-1">
+													<span class="badge rounded-pill <%= b.status === 'cancelled' ? 'bg-danger-subtle text-danger' : 'bg-primary-subtle text-primary-emphasis' %>">
+														<%= b.status %>
+													</span>
+													<span class="badge rounded-pill <%= b.paymentStatus === 'refunded' ? 'bg-success-subtle text-success' : 'bg-secondary-subtle text-secondary-emphasis' %>">
+														Payment: <%= b.paymentStatus %>
+													</span>
+												</div>
+											</div>
+
+											<div class="small text-muted mb-2 font-tabular">
+												Check-in: <strong><%= new Date(b.checkIn).toISOString().slice(0, 10) %></strong> &bull;
+												Check-out: <strong><%= new Date(b.checkOut).toISOString().slice(0, 10) %></strong> &bull;
+												Total: &#8377;<%= Number(b.totalPrice || 0).toLocaleString("en-IN") %>
+												<% if (b.payment && b.payment.refundId) { %>
+													&bull; Refund Ref: <code><%= b.payment.refundId %></code>
+												<% } %>
+											</div>
+
+											<div class="small mb-2 <%= elig.eligibleForSelfCancel ? 'text-success fw-semibold' : 'text-secondary' %>">
+												<i class="fa-solid <%= elig.eligibleForSelfCancel ? 'fa-circle-check' : 'fa-circle-info' %> me-1"></i>
+												<%= elig.reason %>
+											</div>
+
+											<% if (elig.eligibleForSelfCancel) { %>
+												<form action="/support/booking-assistance/cancel" method="POST" class="mt-2 pt-2 border-top">
+													<input type="hidden" name="_csrf" value="<%= csrfToken %>">
+													<input type="hidden" name="bookingId" value="<%= b._id %>">
+													<input type="hidden" name="idempotencyKey" value="<%= cancelIdemKey %>">
+													<div class="mb-2">
+														<input
+															type="text"
+															name="reason"
+															class="form-control form-control-sm"
+															required
+															minlength="3"
+															maxlength="1000"
+															placeholder="Reason for cancellation (required) *"
+														>
+													</div>
+													<div class="form-check mb-2">
+														<input
+															class="form-check-input"
+															type="checkbox"
+															name="confirmed"
+															value="true"
+															id="confirmCancel-<%= b._id %>"
+															required
+														>
+														<label class="form-check-label small fw-semibold text-dark" for="confirmCancel-<%= b._id %>">
+															I explicitly confirm cancelling this booking and processing any eligible refund.
+														</label>
+													</div>
+													<button type="submit" class="btn btn-outline-danger btn-sm rounded-pill fw-semibold">
+														<i class="fa-solid fa-ban me-1"></i> Confirm Cancellation
+													</button>
+												</form>
+											<% } %>
+										</div>
+									<% }) %>
+								</div>
+							<% } %>
+						</div>
+					</div>
+				</div>
+
+				<!-- Reschedule / Refund / Payment Issue Form + Past Requests -->
+				<div class="col-12 col-lg-5 d-flex flex-column gap-3">
+					<div class="card border-0 shadow-sm rounded-4">
+						<div class="card-body p-4">
+							<h3 class="h6 fw-bold text-dark text-uppercase mb-2">
+								<i class="fa-solid fa-file-circle-question me-2 text-warning"></i>Request Reschedule, Refund or Dispute Review
+							</h3>
+							<p class="small text-muted mb-3">
+								Date changes, failed payment checks, and refund disputes create a verified review request and linked ticket without altering your booking until confirmed.
+							</p>
+							<% if (!myBookings.length) { %>
+								<p class="small text-muted mb-0">No bookings available to attach a request. Use the <a href="#ticket-form" class="text-success fw-semibold">general support ticket form</a> for pre-booking enquiries.</p>
+							<% } else { %>
+								<%
+									const assistIdemKey = `ssr-req-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+								%>
+								<form action="/support/booking-assistance/request" method="POST">
+									<input type="hidden" name="_csrf" value="<%= csrfToken %>">
+									<input type="hidden" name="idempotencyKey" value="<%= assistIdemKey %>">
+
+									<div class="mb-2">
+										<label for="assistBookingId" class="form-label small fw-semibold mb-1">Select Booking *</label>
+										<select id="assistBookingId" name="bookingId" class="form-select form-select-sm" required>
+											<% myBookings.forEach((b) => { %>
+												<option value="<%= b._id %>">
+													<%= (b.listing && b.listing.title) || 'Stay' %> (<%= new Date(b.checkIn).toISOString().slice(0, 10) %> - <%= b.status %>)
+												</option>
+											<% }) %>
+										</select>
+									</div>
+
+									<div class="mb-2">
+										<label for="assistRequestType" class="form-label small fw-semibold mb-1">Request Type *</label>
+										<select id="assistRequestType" name="requestType" class="form-select form-select-sm" required>
+											<option value="reschedule">Reschedule / Change Dates (Admin Review)</option>
+											<option value="refund">Refund Status / Dispute</option>
+											<option value="payment_issue">Payment Failure / Duplicate Debit</option>
+											<option value="cancellation">Ineligible Cancellation Exception</option>
+											<option value="dispute">Booking Complaint / Dispute</option>
+										</select>
+									</div>
+
+									<div class="row g-2 mb-2">
+										<div class="col-6">
+											<label for="assistNewCheckIn" class="form-label small fw-semibold mb-1">New Check-In (optional)</label>
+											<input type="date" id="assistNewCheckIn" name="newCheckIn" class="form-control form-control-sm">
+										</div>
+										<div class="col-6">
+											<label for="assistNewCheckOut" class="form-label small fw-semibold mb-1">New Check-Out (optional)</label>
+											<input type="date" id="assistNewCheckOut" name="newCheckOut" class="form-control form-control-sm">
+										</div>
+									</div>
+
+									<div class="mb-2">
+										<label for="assistReason" class="form-label small fw-semibold mb-1">Reason &amp; Details *</label>
+										<textarea id="assistReason" name="reason" rows="2" class="form-control form-control-sm" required minlength="3" maxlength="1500" placeholder="Explain what happened or the new dates requested..."></textarea>
+									</div>
+
+									<div class="mb-3">
+										<label for="assistNotes" class="form-label small fw-semibold mb-1">Additional Notes (optional)</label>
+										<input type="text" id="assistNotes" name="notes" maxlength="500" class="form-control form-control-sm" placeholder="Preferred call time or Razorpay transaction ref (no PIN/CVV)">
+									</div>
+
+									<button type="submit" class="btn btn-forest btn-sm w-100 rounded-pill fw-semibold">
+										<i class="fa-solid fa-paper-plane me-1"></i> Submit Request for Admin Review
+									</button>
+								</form>
+							<% } %>
+						</div>
+					</div>
+
+					<!-- Customer's Submitted Assistance Requests -->
+					<div class="card border-0 shadow-sm rounded-4">
+						<div class="card-body p-4">
+							<h3 class="h6 fw-bold text-dark text-uppercase mb-2">
+								<i class="fa-solid fa-clock-rotate-left me-2 text-success"></i>Recent Booking Support Requests
+							</h3>
+							<% if (!myBookingRequests.length) { %>
+								<p class="small text-muted mb-0">No booking support requests submitted yet.</p>
+							<% } else { %>
+								<div class="d-flex flex-column gap-2">
+									<% myBookingRequests.slice(0, 5).forEach((reqItem) => { %>
+										<div class="p-2 rounded-3 border bg-light small">
+											<div class="d-flex align-items-center justify-content-between gap-2 mb-1">
+												<span class="fw-semibold text-dark text-uppercase"><%= reqItem.requestType.replace(/_/g, " ") %></span>
+												<span class="badge rounded-pill bg-secondary-subtle text-secondary-emphasis"><%= reqItem.status %></span>
+											</div>
+											<div class="text-muted mb-1"><%= reqItem.reason %></div>
+											<% if (reqItem.adminNote) { %>
+												<div class="text-dark"><strong>Admin Note:</strong> <%= reqItem.adminNote %></div>
+											<% } %>
+											<% if (reqItem.ticket && reqItem.ticket.ticketId) { %>
+												<a href="/support/tickets/<%= reqItem.ticket.ticketId %>" class="fw-semibold text-success text-decoration-none">
+													Track Ticket <code><%= reqItem.ticket.ticketId %></code> (<%= reqItem.ticket.status %>) &rarr;
+												</a>
+											<% } %>
+										</div>
+									<% }) %>
+								</div>
+							<% } %>
+						</div>
+					</div>
+				</div>
+			</div>
+		<% } %>
+	</section>
 
 	<!-- Support Categories & Frequently Asked Questions Browser -->
 	<section id="mzSupportKnowledgeSection" class="pt-2 pb-5">

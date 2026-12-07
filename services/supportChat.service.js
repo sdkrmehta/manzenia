@@ -1,3 +1,4 @@
+const crypto = require("crypto");
 const mongoose = require("mongoose");
 const Booking = require("../models/booking");
 const SupportConversation = require("../models/supportConversation");
@@ -6,6 +7,7 @@ const SupportKnowledgeService = require("./supportKnowledge.service");
 const SupportLanguageService = require("./supportLanguage.service");
 const SupportPrivacyService = require("./supportPrivacy.service");
 const SupportGeminiService = require("./supportGemini.service");
+const SupportBookingService = require("./supportBooking.service");
 const env = require("../config/env");
 const {
 	SUPPORT_LANGUAGES,
@@ -42,6 +44,7 @@ const ACTION_LABEL_MAP = {
 		"/privacy": "Privacy Policy",
 		"/support": "Support Center",
 		"/support/tickets": "Track Support Tickets",
+		"/support#booking-assistance": "Booking & Refund Assistance",
 		"/support#ticket-form": "Create Support Ticket",
 		"/support#ticket-tracking": "Track Support Tickets",
 	},
@@ -58,6 +61,7 @@ const ACTION_LABEL_MAP = {
 		"/privacy": "गोपनीयता नीति",
 		"/support": "सहायता केंद्र",
 		"/support/tickets": "सपोर्ट टिकट ट्रैक करें",
+		"/support#booking-assistance": "बुकिंग और रिफंड सहायता",
 		"/support#ticket-form": "सपोर्ट टिकट बनाएं",
 		"/support#ticket-tracking": "सपोर्ट टिकट ट्रैक करें",
 	},
@@ -112,7 +116,7 @@ function classifyDeterministicMeta(message = "") {
 			suggestedPriority: "medium",
 			needsEscalation: false,
 			escalationReason: "",
-			navTargets: ["/bookings", "/terms"],
+			navTargets: ["/support#booking-assistance", "/bookings", "/terms"],
 		};
 	}
 
@@ -123,7 +127,7 @@ function classifyDeterministicMeta(message = "") {
 			suggestedPriority: "medium",
 			needsEscalation: true,
 			escalationReason: "Booking date changes / rescheduling require administrator review.",
-			navTargets: ["/bookings", "/support#ticket-form"],
+			navTargets: ["/support#booking-assistance", "/bookings", "/support#ticket-form"],
 		};
 	}
 
@@ -548,6 +552,7 @@ class SupportChatService {
 		message = "",
 		languageHint = "",
 		action = "message",
+		confirmActionId = "",
 		ipAddress = "",
 		geminiOverrides = {},
 	} = {}) {
@@ -609,8 +614,120 @@ class SupportChatService {
 		const chatbotEnabled = Boolean(env.SUPPORT_CHATBOT_ENABLED && settings.chatbotEnabled);
 		let responsePayload = null;
 		let responseSource = "deterministic";
+		let pendingActionUpdate;
 
-		if (!chatbotEnabled) {
+		// Check if user is explicitly confirming a pending booking cancellation from the current conversation
+		const pendingAct = conversation && conversation.pendingAction;
+		const hasActivePendingCancel = Boolean(
+			isAuthenticated &&
+				pendingAct &&
+				pendingAct.actionType === "cancel_booking" &&
+				pendingAct.bookingId &&
+				pendingAct.expiresAt &&
+				new Date(pendingAct.expiresAt).getTime() > Date.now(),
+		);
+		const explicitCancelConfirm =
+			hasActivePendingCancel &&
+			((typeof confirmActionId === "string" &&
+				confirmActionId.trim() &&
+				confirmActionId.trim() === pendingAct.idempotencyKey) ||
+				/^(?:confirm(?:\s+cancel(?:lation)?)?|yes\s*,?\s*cancel(?:\s+it)?|हाँ\s*रद्द\s*करें)$/i.test(
+					String(message || "").trim(),
+				));
+
+		if (explicitCancelConfirm) {
+			try {
+				const execRes = await SupportBookingService.executeCancellation(
+					{
+						bookingId: String(pendingAct.bookingId),
+						confirmed: true,
+						reason: "Customer confirmed cancellation via support chat.",
+						idempotencyKey: pendingAct.idempotencyKey,
+					},
+					activeUser,
+					{ ipAddress, conversationId: conversation._id },
+				);
+				pendingActionUpdate = null;
+
+				if (execRes.escalatedToAdmin && execRes.ticket) {
+					const tktId = execRes.ticket.ticketId;
+					responsePayload = {
+						intent: "booking_cancel",
+						detectedLanguage: targetLanguage,
+						confidence: 0.95,
+						needsEscalation: true,
+						escalationReason: "Ineligible automated cancellation routed to administrator review.",
+						suggestedCategory: "cancellation",
+						suggestedPriority: "medium",
+						citedArticles: [],
+						suggestedActions: buildSuggestedActions({
+							navTargets: [`/support/tickets/${tktId}`, "/bookings"],
+							needsEscalation: true,
+							language: targetLanguage,
+						}),
+						followUpQuestions: [],
+						collectFields: [],
+						reply:
+							targetLanguage === "hi"
+								? `इस बुकिंग के लिए प्रशासक समीक्षा आवश्यक है। आपका अनुरोध टिकट ${tktId} बना दिया गया है।`
+								: `Administrator review is required for this cancellation. Support ticket ${tktId} has been created cleanly.`,
+					};
+				} else {
+					const refundedText =
+						execRes.booking && execRes.booking.paymentStatus === "refunded"
+							? targetLanguage === "hi"
+								? ` (पूर्ण रिफंड प्रक्रिया पूरी हुई${execRes.refund?.refundId ? `, संदर्भ: ${execRes.refund.refundId}` : ""})`
+								: ` (Full refund processed${execRes.refund?.refundId ? `, ref: ${execRes.refund.refundId}` : ""})`
+							: "";
+					const shortBid = String(execRes.booking?._id || pendingAct.bookingId)
+						.slice(-6)
+						.toUpperCase();
+					responsePayload = {
+						intent: "booking_cancel",
+						detectedLanguage: targetLanguage,
+						confidence: 1,
+						needsEscalation: false,
+						escalationReason: "",
+						suggestedCategory: "cancellation",
+						suggestedPriority: "low",
+						citedArticles: [],
+						suggestedActions: buildSuggestedActions({
+							navTargets: ["/bookings"],
+							language: targetLanguage,
+						}),
+						followUpQuestions: [],
+						collectFields: [],
+						bookingCancelled: execRes.booking,
+						reply:
+							targetLanguage === "hi"
+								? `आपकी बुकिंग #${shortBid} सफलतापूर्वक रद्द कर दी गई है${refundedText}।`
+								: `Your booking #${shortBid} has been cancelled cleanly${refundedText}.`,
+					};
+				}
+				responseSource = "deterministic";
+			} catch (cancelErr) {
+				pendingActionUpdate = null;
+				responsePayload = {
+					intent: "booking_cancel",
+					detectedLanguage: targetLanguage,
+					confidence: 0.9,
+					needsEscalation: true,
+					escalationReason: cancelErr.message,
+					suggestedCategory: "refund",
+					suggestedPriority: "urgent",
+					citedArticles: [],
+					suggestedActions: buildSuggestedActions({
+						navTargets: ["/support/tickets", "/bookings"],
+						needsEscalation: true,
+						language: targetLanguage,
+					}),
+					followUpQuestions: [],
+					collectFields: [],
+					reply: cancelErr.message,
+				};
+				responseSource = "deterministic";
+			}
+		} else if (!chatbotEnabled) {
 			const disabledMsg =
 				targetLanguage === "hi" && settings.availabilityMessageHi
 					? settings.availabilityMessageHi
@@ -676,14 +793,47 @@ class SupportChatService {
 				responseSource = "deterministic";
 			} else if (looksLikePrivateBookingQuery && isAuthenticated) {
 				const ownLookup = await this._lookupOwnBookingsSafely(activeUser, message);
+				const resolvedIntent =
+					deterministicMeta.intent === "general_faq" ? "booking_status" : deterministicMeta.intent;
 				const bookingSummary = this._formatBookingSummaryReply({
 					bookings: ownLookup.bookings,
 					explicitMissing: ownLookup.explicitMissing,
 					language: targetLanguage,
-					intent: deterministicMeta.intent === "general_faq" ? "booking_status" : deterministicMeta.intent,
+					intent: resolvedIntent,
 				});
+
+				let pendingConfirmMeta = null;
+				if (resolvedIntent === "booking_cancel" && ownLookup.bookings.length > 0 && !ownLookup.explicitMissing) {
+					const targetBooking = ownLookup.bookings[0];
+					const elig = SupportBookingService.evaluateBookingEligibility(targetBooking);
+					if (elig.eligibleForSelfCancel) {
+						const idemKey = crypto.randomUUID();
+						const expiresAt = new Date(Date.now() + 10 * 60 * 1000);
+						pendingActionUpdate = {
+							actionType: "cancel_booking",
+							bookingId: targetBooking._id,
+							idempotencyKey: idemKey,
+							expiresAt,
+						};
+						pendingConfirmMeta = {
+							actionType: "cancel_booking",
+							bookingId: String(targetBooking._id),
+							confirmActionId: idemKey,
+							listingTitle: (targetBooking.listing && targetBooking.listing.title) || "Manzenia Stay",
+						};
+						const shortId = String(targetBooking._id).slice(-6).toUpperCase();
+						bookingSummary.reply +=
+							targetLanguage === "hi"
+								? `\n\nबुकिंग #${shortId} रद्द करने के लिए पात्र है। पुष्टि करने हेतु "Confirm cancel" लिखें या /support#booking-assistance का उपयोग करें।`
+								: `\n\nBooking #${shortId} is eligible for cancellation. Reply "Confirm cancel" to confirm cancellation explicitly, or manage it at /support#booking-assistance.`;
+					} else {
+						bookingSummary.reply += `\n\n${elig.reason}`;
+						bookingSummary.needsEscalation = elig.code !== "ALREADY_CANCELLED";
+					}
+				}
+
 				responsePayload = {
-					intent: deterministicMeta.intent === "general_faq" ? "booking_status" : deterministicMeta.intent,
+					intent: resolvedIntent,
 					detectedLanguage: targetLanguage,
 					confidence: 0.95,
 					needsEscalation: bookingSummary.needsEscalation,
@@ -706,6 +856,7 @@ class SupportChatService {
 					collectFields: bookingSummary.needsEscalation
 						? ["bookingReference", "preferredDates", "issueSummary"]
 						: [],
+					pendingConfirmation: pendingConfirmMeta,
 					reply: sensitiveWarning ? `${sensitiveWarning}\n\n${bookingSummary.reply}` : bookingSummary.reply,
 				};
 				responseSource = "deterministic";
@@ -884,6 +1035,9 @@ class SupportChatService {
 		}
 		if (responsePayload.needsEscalation) {
 			conversation.unresolvedFlag = true;
+		}
+		if (pendingActionUpdate !== undefined) {
+			conversation.pendingAction = pendingActionUpdate;
 		}
 		conversation.lastActivityAt = new Date();
 		await conversation.save();

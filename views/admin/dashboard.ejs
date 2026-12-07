@@ -31,6 +31,12 @@
 					<span class="badge bg-light text-forest rounded-pill ms-1 font-tabular"><%= supportSummary.activeTickets %></span>
 				<% } %>
 			</a>
+			<a href="/admin/support/requests" class="btn btn-forest-outline btn-sm rounded-pill px-3">
+				<i class="fa-solid fa-calendar-check me-1"></i> Booking Requests
+				<% if (typeof supportSummary !== "undefined" && supportSummary && supportSummary.pendingRequests > 0) { %>
+					<span class="badge bg-warning text-dark rounded-pill ms-1 font-tabular"><%= supportSummary.pendingRequests %></span>
+				<% } %>
+			</a>
 			<a href="/admin/support/knowledge" class="btn btn-forest-outline btn-sm rounded-pill px-3">
 				<i class="fa-solid fa-headset me-1"></i> Support Knowledge
 				<% if (typeof supportSummary !== "undefined" && supportSummary) { %>

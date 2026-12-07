@@ -52,4 +52,8 @@ router.get("/support/tickets/:ticketId", wrapAsync(supportAdminController.render
 router.post("/support/tickets/:ticketId/update", wrapAsync(supportAdminController.updateTicket));
 router.post("/support/tickets/:ticketId/reply", wrapAsync(supportAdminController.replyToTicket));
 
+// Customer Support Booking Requests Review Console (Phase 7)
+router.get("/support/requests", wrapAsync(supportAdminController.renderBookingRequests));
+router.post("/support/requests/:id/decide", wrapAsync(supportAdminController.decideBookingRequest));
+
 module.exports = router;

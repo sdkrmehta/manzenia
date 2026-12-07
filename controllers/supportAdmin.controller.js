@@ -1,6 +1,7 @@
 const SupportKnowledgeService = require("../services/supportKnowledge.service");
 const SupportFoundationService = require("../services/supportFoundation.service");
 const SupportTicketService = require("../services/supportTicket.service");
+const SupportBookingService = require("../services/supportBooking.service");
 const ApiResponse = require("../utils/apiResponse");
 const {
 	SUPPORT_KB_TYPES,
@@ -9,6 +10,8 @@ const {
 	SUPPORT_TICKET_CATEGORIES,
 	SUPPORT_TICKET_PRIORITIES,
 	SUPPORT_TICKET_STATUSES,
+	SUPPORT_BOOKING_REQUEST_TYPES,
+	SUPPORT_BOOKING_REQUEST_STATUSES,
 	SUPPORT_NOTIFICATION_EVENTS,
 } = require("../utils/supportHelpers");
 
@@ -151,6 +154,8 @@ function getMetadataOptions() {
 		ticketCategories: SUPPORT_TICKET_CATEGORIES,
 		ticketPriorities: SUPPORT_TICKET_PRIORITIES,
 		ticketStatuses: SUPPORT_TICKET_STATUSES,
+		bookingRequestTypes: SUPPORT_BOOKING_REQUEST_TYPES,
+		bookingRequestStatuses: SUPPORT_BOOKING_REQUEST_STATUSES,
 		notificationEvents: SUPPORT_NOTIFICATION_EVENTS,
 	};
 }
@@ -599,6 +604,70 @@ class SupportAdminController {
 			if (!isApiRequest(req) && err && err.statusCode === 400) {
 				req.flash("error", err.message);
 				return res.redirect(`/admin/support/tickets/${String(req.params.ticketId).trim().toUpperCase()}`);
+			}
+			return next(err);
+		}
+	}
+
+	/**
+	 * Web UI: Admin Booking Requests Review Queue (/admin/support/requests).
+	 */
+	static async renderBookingRequests(req, res) {
+		const filters = {
+			status: String(req.query.status || "all").trim(),
+			requestType: String(req.query.requestType || "all").trim(),
+			page: Math.max(1, Number.parseInt(req.query.page, 10) || 1),
+			limit: 20,
+		};
+		const requestResult = await SupportBookingService.listAdminRequests(filters);
+		return res.render("admin/support/requests.ejs", {
+			requestResult,
+			filters,
+			options: getMetadataOptions(),
+		});
+	}
+
+	/**
+	 * API: Admin booking support requests queue.
+	 */
+	static async apiListBookingRequests(req, res) {
+		const filters = {
+			status: String(req.query.status || "all").trim(),
+			requestType: String(req.query.requestType || "all").trim(),
+			page: Math.max(1, Number.parseInt(req.query.page, 10) || 1),
+			limit: Math.min(50, Math.max(1, Number.parseInt(req.query.limit, 10) || 20)),
+		};
+		const result = await SupportBookingService.listAdminRequests(filters);
+		return ApiResponse.success(res, result, "Booking support requests retrieved.");
+	}
+
+	/**
+	 * Web UI + API: Admin approve or reject a pending booking cancellation/reschedule/refund/dispute request.
+	 */
+	static async decideBookingRequest(req, res, next) {
+		const executeCancellation = parseCheckboxValue(req.body?.executeCancellation) === true;
+		try {
+			const updated = await SupportBookingService.decideAdminRequest(
+				req.params.id,
+				{
+					decision: req.body?.decision,
+					adminNote: req.body?.adminNote,
+					executeCancellation,
+				},
+				req.user,
+				{ ipAddress: req.ip },
+			);
+
+			if (isApiRequest(req)) {
+				return ApiResponse.success(res, { bookingRequest: updated }, `Booking request marked '${updated.status}'.`);
+			}
+
+			req.flash("success", `Booking support request updated to '${updated.status}'.`);
+			return res.redirect("/admin/support/requests");
+		} catch (err) {
+			if (!isApiRequest(req) && err && err.statusCode === 400) {
+				req.flash("error", err.message);
+				return res.redirect("/admin/support/requests");
 			}
 			return next(err);
 		}

@@ -53,6 +53,7 @@ const ALLOWED_NAVIGATION_TARGETS = Object.freeze([
 	"/terms",
 	"/privacy",
 	"/support",
+	"/support#booking-assistance",
 	"/support#ticket-form",
 	"/support#ticket-tracking",
 	"/support/tickets",
