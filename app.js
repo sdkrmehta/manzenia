@@ -26,6 +26,7 @@ const adminRouter = require("./routes/admin");
 const userRouter = require("./routes/user");
 const aiRouter = require("./routes/ai");
 const assistantRouter = require("./routes/assistant");
+const supportRouter = require("./routes/support");
 const apiV1Router = require("./routes/api/v1");
 const homeController = require("./controllers/home.controller");
 const { createHelmetConfig, createCorsConfig, apiLimiter, newsletterLimiter } = require("./config/security");
@@ -307,6 +308,7 @@ app.use("/notifications", notificationsRouter);
 app.use("/admin", adminRouter);
 app.use("/recommendations", aiRouter);
 app.use("/assistant", assistantRouter);
+app.use("/support", supportRouter);
 app.use("/", userRouter);
 
 // Mount REST API v1 with CORS & Rate Limiting

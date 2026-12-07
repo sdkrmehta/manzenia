@@ -9,6 +9,7 @@ const messagesApi = require("./messages.api");
 const notificationsApi = require("./notifications.api");
 const adminApi = require("./admin.api");
 const aiApi = require("./ai.api");
+const supportApi = require("./support.api");
 const ApiResponse = require("../../../utils/apiResponse");
 const { getConnectionState } = require("../../../config/database");
 const { isAuthorizedHealthCaller } = require("../../../middleware/auth.middleware");
@@ -53,5 +54,6 @@ router.use("/messages", messagesApi);
 router.use("/notifications", notificationsApi);
 router.use("/admin", adminApi);
 router.use("/ai", aiApi);
+router.use("/support", supportApi);
 
 module.exports = router;

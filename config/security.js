@@ -252,6 +252,41 @@ const aiLimiter = rateLimit({
 });
 
 /**
+ * Customer Support Chatbot Rate Limiter (completely isolated from aiLimiter).
+ */
+const supportChatLimiterStore = createRateLimitStore("rl:support-chat:");
+const supportChatLimiter = rateLimit({
+	windowMs: env.RATE_LIMIT_WINDOW_MS,
+	max: (req) => {
+		if (!env.isProduction && req.headers["x-test-rate-limit"]) {
+			return 4;
+		}
+		return Math.max(10, env.SUPPORT_CHATBOT_REQUEST_LIMIT || 25);
+	},
+	...(supportChatLimiterStore ? { store: supportChatLimiterStore } : {}),
+	passOnStoreError: true,
+	keyGenerator: (req) => {
+		const useTestBucket =
+			!env.isProduction && Boolean(req.headers["x-test-rate-limit"]);
+		const prefix = useTestBucket ? "test-rl-sup:" : "sup:";
+		if (req.user && req.user._id) {
+			return `${prefix}user:${req.user._id}`;
+		}
+		if (req.sessionID) {
+			return `${prefix}sess:${req.sessionID}`;
+		}
+		return `${prefix}ip:${req.ip || req.socket?.remoteAddress || "127.0.0.1"}`;
+	},
+	validate: { keyGeneratorIpFallback: false },
+	standardHeaders: true,
+	legacyHeaders: false,
+	message: {
+		status: "fail",
+		message: "Too many customer support chat requests. Please pause briefly or submit a support ticket.",
+	},
+});
+
+/**
  * Email OTP Verification Attempts Rate Limiter (by IP + normalized email).
  */
 const otpVerifyLimiterStore = createRateLimitStore("rl:otp-verify:");
@@ -348,6 +383,7 @@ module.exports = {
 	authLimiter,
 	newsletterLimiter,
 	aiLimiter,
+	supportChatLimiter,
 	otpVerifyLimiter,
 	otpResendLimiter,
 };

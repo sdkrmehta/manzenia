@@ -1,0 +1,25 @@
+const express = require("express");
+const router = express.Router();
+const supportApiRouter = require("./api/v1/support.api");
+const ApiResponse = require("../utils/apiResponse");
+const env = require("../config/env");
+
+// Public Support Chatbot & Knowledge JSON endpoints (/support/api/*)
+router.use("/api", supportApiRouter);
+
+// Dedicated JSON error boundary for /support/api/* so validation/rate-limit errors always return JSON
+router.use("/api", (err, req, res, _next) => {
+	const statusCode = Number(err?.statusCode || err?.status) || 500;
+	const message =
+		statusCode >= 500 && env.isProduction
+			? "Internal server error. Please try again later."
+			: err?.message || "Customer support request failed.";
+	return ApiResponse.error(
+		res,
+		message,
+		statusCode,
+		statusCode >= 500 && env.isProduction ? null : err?.errors || null,
+	);
+});
+
+module.exports = router;
