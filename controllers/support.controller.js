@@ -1,13 +1,61 @@
 const SupportChatService = require("../services/supportChat.service");
 const SupportKnowledgeService = require("../services/supportKnowledge.service");
+const SupportFoundationService = require("../services/supportFoundation.service");
+const SupportTicketService = require("../services/supportTicket.service");
 const ApiResponse = require("../utils/apiResponse");
 const env = require("../config/env");
-const { SUPPORT_LANGUAGES, SUPPORT_KB_CATEGORIES } = require("../utils/supportHelpers");
+const {
+	SUPPORT_LANGUAGES,
+	SUPPORT_KB_CATEGORIES,
+	SUPPORT_TICKET_CATEGORIES,
+	SUPPORT_TICKET_PRIORITIES,
+	SUPPORT_TICKET_STATUSES,
+} = require("../utils/supportHelpers");
+
+function wantsJsonResponse(req) {
+	if (req.originalUrl && (req.originalUrl.startsWith("/api/") || req.originalUrl.startsWith("/support/api/"))) {
+		return true;
+	}
+	if (req.xhr) return true;
+	const accept = String(req.headers.accept || "");
+	return accept.includes("application/json") && !accept.includes("text/html");
+}
+
+function extractGuestToken(req, ticketId) {
+	const headerTok = req.get("x-support-token");
+	if (typeof headerTok === "string" && headerTok.trim()) {
+		return headerTok.trim();
+	}
+	const queryTok = req.query && typeof req.query.token === "string" ? req.query.token.trim() : "";
+	if (queryTok) return queryTok;
+	const bodyTok = req.body && typeof req.body.guestToken === "string" ? req.body.guestToken.trim() : "";
+	if (bodyTok) return bodyTok;
+
+	const normalizedId = String(ticketId || "").trim().toUpperCase();
+	const sessTokens = req.session && req.session.guestTicketTokens;
+	if (sessTokens && typeof sessTokens === "object" && typeof sessTokens[normalizedId] === "string") {
+		return sessTokens[normalizedId];
+	}
+	return "";
+}
+
+function storeGuestSessionToken(req, ticketId, token) {
+	if (!req.session || !ticketId || !token) return;
+	const normalizedId = String(ticketId).trim().toUpperCase();
+	if (!req.session.guestTicketTokens || typeof req.session.guestTicketTokens !== "object") {
+		req.session.guestTicketTokens = {};
+	}
+	const keys = Object.keys(req.session.guestTicketTokens);
+	if (keys.length >= 10) {
+		delete req.session.guestTicketTokens[keys[0]];
+	}
+	req.session.guestTicketTokens[normalizedId] = String(token).trim();
+}
 
 class SupportController {
 	/**
 	 * GET /support
-	 * Render dedicated Customer Support Center (embedded chatbot, FAQs, categories, ticket options, policies).
+	 * Render dedicated Customer Support Center (embedded chatbot, FAQs, categories, ticket creation & lookup, policies).
 	 */
 	static async renderSupportPage(req, res) {
 		const language = SUPPORT_LANGUAGES.includes(req.query.language) && req.query.language === "hi"
@@ -18,7 +66,14 @@ class SupportController {
 			? req.query.category
 			: "all";
 
-		const [knowledgeResult, categoriesSummary, initialChatState] = await Promise.all([
+		const ticketPrefill = {
+			subject: String(req.query.subject || "").trim().slice(0, 200),
+			category: SUPPORT_TICKET_CATEGORIES.includes(req.query.category) ? req.query.category : "general_enquiry",
+			priority: SUPPORT_TICKET_PRIORITIES.includes(req.query.priority) ? req.query.priority : "medium",
+			fromChat: req.query.fromChat === "1",
+		};
+
+		const [knowledgeResult, categoriesSummary, initialChatState, selectableBookings] = await Promise.all([
 			SupportKnowledgeService.searchKnowledge({
 				query: q,
 				category,
@@ -33,12 +88,17 @@ class SupportController {
 				user: req.user || null,
 				sessionKey: SupportChatService.buildSessionKey(req),
 			}),
+			SupportTicketService.getUserSelectableBookings(req.user || null),
 		]);
 
 		return res.render("support/index.ejs", {
 			knowledgeResult,
 			categoriesSummary,
 			initialChatState,
+			selectableBookings,
+			ticketPrefill,
+			ticketCategories: SUPPORT_TICKET_CATEGORIES,
+			ticketPriorities: SUPPORT_TICKET_PRIORITIES,
 			supportFilters: { q, category, language },
 			supportContactEmail: env.SUPPORT_ADMIN_NOTIFICATION_EMAIL || env.SUPPORT_EMAIL || "support@manzenia.com",
 		});
@@ -129,6 +189,204 @@ class SupportController {
 			language,
 		});
 		return ApiResponse.success(res, state, "Customer support conversation restarted.");
+	}
+
+	/**
+	 * POST /support/tickets & POST /support/api/tickets & POST /api/v1/support/tickets
+	 * Create a support ticket for a logged-in customer or guest with verified contact info.
+	 */
+	static async createTicket(req, res, next) {
+		try {
+			const { ticket, guestAccessToken } = await SupportTicketService.createTicket(req.body || {}, {
+				user: req.user || null,
+				session: req.session || null,
+				sessionKey: SupportChatService.buildSessionKey(req),
+				ipAddress: req.ip,
+			});
+
+			if (guestAccessToken) {
+				storeGuestSessionToken(req, ticket.ticketId, guestAccessToken);
+				if (req.session) {
+					req.session.oneTimeGuestTokens = req.session.oneTimeGuestTokens || {};
+					req.session.oneTimeGuestTokens[ticket.ticketId] = guestAccessToken;
+				}
+			}
+
+			if (wantsJsonResponse(req)) {
+				return ApiResponse.created(
+					res,
+					{
+						ticket,
+						guestAccessToken,
+						trackingUrl: `/support/tickets/${ticket.ticketId}`,
+					},
+					`Support ticket ${ticket.ticketId} created successfully.`,
+				);
+			}
+
+			req.flash("success", `Support ticket ${ticket.ticketId} submitted cleanly.`);
+			return res.redirect(`/support/tickets/${ticket.ticketId}`);
+		} catch (err) {
+			if (!wantsJsonResponse(req) && err && err.statusCode === 400) {
+				req.flash("error", err.message);
+				return res.redirect("/support#ticket-form");
+			}
+			return next(err);
+		}
+	}
+
+	/**
+	 * GET /support/tickets
+	 * Customer ticket dashboard (for signed-in users) + secure guest token lookup portal.
+	 */
+	static async renderTicketDashboard(req, res) {
+		const filters = {
+			status: SUPPORT_TICKET_STATUSES.includes(req.query.status) ? req.query.status : "all",
+			category: SUPPORT_TICKET_CATEGORIES.includes(req.query.category) ? req.query.category : "all",
+			page: Math.max(1, Number.parseInt(req.query.page, 10) || 1),
+		};
+
+		let customerResult = null;
+		if (req.user && req.user._id) {
+			customerResult = await SupportTicketService.listCustomerTickets(req.user, filters);
+		}
+
+		return res.render("support/tickets.ejs", {
+			customerResult,
+			filters,
+			ticketStatuses: SUPPORT_TICKET_STATUSES,
+			ticketCategories: SUPPORT_TICKET_CATEGORIES,
+		});
+	}
+
+	/**
+	 * POST /support/tickets/lookup
+	 * Verify Guest Ticket ID + CSPRNG Access Token and open the ticket view cleanly.
+	 */
+	static async lookupGuestTicket(req, res) {
+		const ticketId = String(req.body?.ticketId || "").trim().toUpperCase();
+		const token = String(req.body?.token || "").trim();
+
+		const verified = await SupportFoundationService.verifyGuestTicketAccess(ticketId, token);
+		if (!verified) {
+			req.flash("error", "Invalid Ticket ID or Guest Access Token. Please verify both credentials.");
+			return res.redirect("/support/tickets");
+		}
+
+		storeGuestSessionToken(req, verified.ticketId, token);
+		return res.redirect(`/support/tickets/${verified.ticketId}`);
+	}
+
+	/**
+	 * GET /support/api/tickets & GET /api/v1/support/tickets
+	 * List authenticated user's own support tickets.
+	 */
+	static async listTicketsApi(req, res) {
+		const filters = {
+			status: String(req.query.status || "all").trim(),
+			category: String(req.query.category || "all").trim(),
+			page: Math.max(1, Number.parseInt(req.query.page, 10) || 1),
+			limit: Math.min(40, Math.max(1, Number.parseInt(req.query.limit, 10) || 15)),
+		};
+		const result = await SupportTicketService.listCustomerTickets(req.user, filters);
+		return ApiResponse.success(res, result, "Customer support tickets retrieved.");
+	}
+
+	/**
+	 * GET /support/tickets/:ticketId
+	 * Render individual ticket timeline, replies, and reopen action (authenticated owner, verified guest token, or admin).
+	 */
+	static async renderTicketDetail(req, res) {
+		const guestToken = extractGuestToken(req, req.params.ticketId);
+		const detail = await SupportTicketService.getTicketDetails(req.params.ticketId, {
+			user: req.user || null,
+			guestToken,
+		});
+
+		if (detail.accessRole === "guest" && guestToken) {
+			storeGuestSessionToken(req, detail.ticket.ticketId, guestToken);
+		}
+
+		let oneTimeGuestToken = "";
+		if (
+			req.session &&
+			req.session.oneTimeGuestTokens &&
+			req.session.oneTimeGuestTokens[detail.ticket.ticketId]
+		) {
+			oneTimeGuestToken = req.session.oneTimeGuestTokens[detail.ticket.ticketId];
+			delete req.session.oneTimeGuestTokens[detail.ticket.ticketId];
+		}
+
+		return res.render("support/ticket-detail.ejs", {
+			detail,
+			oneTimeGuestToken,
+		});
+	}
+
+	/**
+	 * GET /support/api/tickets/:ticketId & GET /api/v1/support/tickets/:ticketId
+	 */
+	static async getTicketDetailApi(req, res) {
+		const guestToken = extractGuestToken(req, req.params.ticketId);
+		const detail = await SupportTicketService.getTicketDetails(req.params.ticketId, {
+			user: req.user || null,
+			guestToken,
+		});
+		return ApiResponse.success(res, detail, "Support ticket retrieved.");
+	}
+
+	/**
+	 * POST /support/tickets/:ticketId/reply & POST /support/api/tickets/:ticketId/messages
+	 */
+	static async replyToTicket(req, res, next) {
+		const guestToken = extractGuestToken(req, req.params.ticketId);
+		try {
+			const msg = await SupportTicketService.postCustomerReply(
+				req.params.ticketId,
+				{ body: req.body?.body },
+				{ user: req.user || null, guestToken, ipAddress: req.ip },
+			);
+
+			if (wantsJsonResponse(req)) {
+				return ApiResponse.created(res, { message: msg }, "Reply posted to support ticket.");
+			}
+
+			req.flash("success", "Your reply has been added to the ticket.");
+			return res.redirect(`/support/tickets/${String(req.params.ticketId).trim().toUpperCase()}`);
+		} catch (err) {
+			if (!wantsJsonResponse(req) && err && err.statusCode === 400) {
+				req.flash("error", err.message);
+				return res.redirect(`/support/tickets/${String(req.params.ticketId).trim().toUpperCase()}`);
+			}
+			return next(err);
+		}
+	}
+
+	/**
+	 * POST /support/tickets/:ticketId/reopen & POST /support/api/tickets/:ticketId/reopen
+	 */
+	static async reopenTicket(req, res, next) {
+		const guestToken = extractGuestToken(req, req.params.ticketId);
+		try {
+			const updated = await SupportTicketService.reopenTicket(
+				req.params.ticketId,
+				{ reason: req.body?.reason },
+				{ user: req.user || null, guestToken, ipAddress: req.ip },
+			);
+
+			if (wantsJsonResponse(req)) {
+				return ApiResponse.success(res, { ticket: updated }, `Ticket ${updated.ticketId} reopened.`);
+			}
+
+			req.flash("success", `Ticket ${updated.ticketId} has been reopened.`);
+			return res.redirect(`/support/tickets/${updated.ticketId}`);
+		} catch (err) {
+			if (!wantsJsonResponse(req) && err && err.statusCode === 400) {
+				req.flash("error", err.message);
+				return res.redirect(`/support/tickets/${String(req.params.ticketId).trim().toUpperCase()}`);
+			}
+			return next(err);
+		}
 	}
 }
 

@@ -287,6 +287,41 @@ const supportChatLimiter = rateLimit({
 });
 
 /**
+ * Customer Support Ticket Creation & Reply Limiter (isolated from aiLimiter and supportChatLimiter).
+ */
+const supportTicketLimiterStore = createRateLimitStore("rl:support-ticket:");
+const supportTicketLimiter = rateLimit({
+	windowMs: env.RATE_LIMIT_WINDOW_MS,
+	max: (req) => {
+		if (!env.isProduction && req.headers["x-test-rate-limit"]) {
+			return 3;
+		}
+		return 20;
+	},
+	...(supportTicketLimiterStore ? { store: supportTicketLimiterStore } : {}),
+	passOnStoreError: true,
+	keyGenerator: (req) => {
+		const useTestBucket =
+			!env.isProduction && Boolean(req.headers["x-test-rate-limit"]);
+		const prefix = useTestBucket ? "test-rl-sup-tkt:" : "sup-tkt:";
+		if (req.user && req.user._id) {
+			return `${prefix}user:${req.user._id}`;
+		}
+		if (req.sessionID) {
+			return `${prefix}sess:${req.sessionID}`;
+		}
+		return `${prefix}ip:${req.ip || req.socket?.remoteAddress || "127.0.0.1"}`;
+	},
+	validate: { keyGeneratorIpFallback: false },
+	standardHeaders: true,
+	legacyHeaders: false,
+	message: {
+		status: "fail",
+		message: "Too many support ticket actions submitted. Please try again shortly.",
+	},
+});
+
+/**
  * Email OTP Verification Attempts Rate Limiter (by IP + normalized email).
  */
 const otpVerifyLimiterStore = createRateLimitStore("rl:otp-verify:");
@@ -384,6 +419,7 @@ module.exports = {
 	newsletterLimiter,
 	aiLimiter,
 	supportChatLimiter,
+	supportTicketLimiter,
 	otpVerifyLimiter,
 	otpResendLimiter,
 };

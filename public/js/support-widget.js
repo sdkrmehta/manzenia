@@ -524,6 +524,98 @@
 			});
 		}
 
+		// Quick Ticket Drawer inside Floating Widget
+		var escalateBtn = document.getElementById("mzSupportWidgetEscalateBtn");
+		var ticketDrawer = document.getElementById("mzSupportWidgetTicketDrawer");
+		var closeDrawerBtn = document.getElementById("mzSupportCloseTicketDrawer");
+		var quickTicketForm = document.getElementById("mzSupportQuickTicketForm");
+		var quickTicketError = document.getElementById("mzQuickTicketError");
+		var quickSubmitBtn = document.getElementById("mzQuickTicketSubmitBtn");
+		var widgetMessagesEl = document.getElementById("mzSupportWidgetMessages");
+
+		if (escalateBtn && ticketDrawer) {
+			escalateBtn.addEventListener("click", function () {
+				ticketDrawer.classList.toggle("d-none");
+			});
+		}
+		if (closeDrawerBtn && ticketDrawer) {
+			closeDrawerBtn.addEventListener("click", function () {
+				ticketDrawer.classList.add("d-none");
+			});
+		}
+		if (quickTicketForm) {
+			quickTicketForm.addEventListener("submit", function (e) {
+				e.preventDefault();
+				if (quickTicketError) quickTicketError.classList.add("d-none");
+				if (quickSubmitBtn) quickSubmitBtn.disabled = true;
+
+				var subjectEl = document.getElementById("mzQuickTicketSubject");
+				var descEl = document.getElementById("mzQuickTicketDesc");
+				var guestNameEl = document.getElementById("mzQuickGuestName");
+				var guestEmailEl = document.getElementById("mzQuickGuestEmail");
+
+				var body = {
+					subject: subjectEl ? subjectEl.value.trim() : "",
+					description: descEl ? descEl.value.trim() : "",
+					source: "chatbot",
+				};
+				if (guestNameEl && guestEmailEl) {
+					body.guestContact = {
+						fullName: guestNameEl.value.trim(),
+						email: guestEmailEl.value.trim(),
+					};
+				}
+
+				apiJson("POST", "/support/api/tickets", body)
+					.then(function (res) {
+						if (quickSubmitBtn) quickSubmitBtn.disabled = false;
+						if (!res.ok || !res.payload || !res.payload.data || !res.payload.data.ticket) {
+							if (quickTicketError) {
+								quickTicketError.textContent =
+									(res.payload && res.payload.message) || "Could not create support ticket.";
+								quickTicketError.classList.remove("d-none");
+							}
+							return;
+						}
+						var tData = res.payload.data;
+						var tId = tData.ticket.ticketId;
+						var tok = tData.guestAccessToken;
+						if (ticketDrawer) ticketDrawer.classList.add("d-none");
+						quickTicketForm.reset();
+
+						if (widgetMessagesEl) {
+							var infoMsg =
+								"Support ticket " +
+								tId +
+								" created cleanly." +
+								(tok ? " Save your private Guest Access Token: " + tok : "");
+							widgetMessagesEl.appendChild(
+								renderMessageNode({
+									role: "assistant",
+									text: infoMsg,
+									suggestedActions: [
+										{
+											type: "ticket",
+											label: "Open Ticket " + tId,
+											target: "/support/tickets/" + tId,
+										},
+									],
+									timestamp: new Date().toISOString(),
+								})
+							);
+							widgetMessagesEl.scrollTop = widgetMessagesEl.scrollHeight;
+						}
+					})
+					.catch(function () {
+						if (quickSubmitBtn) quickSubmitBtn.disabled = false;
+						if (quickTicketError) {
+							quickTicketError.textContent = "Network error while creating ticket.";
+							quickTicketError.classList.remove("d-none");
+						}
+					});
+			});
+		}
+
 		// Close panel cleanly on Escape key
 		document.addEventListener("keydown", function (e) {
 			if (e.key === "Escape" && panel && !panel.classList.contains("d-none")) {

@@ -1,0 +1,199 @@
+<% layout("/layouts/boilerplate") %>
+
+<div class="container-wide py-4 my-2">
+	<!-- Header -->
+	<div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-4 pb-3 border-bottom">
+		<div>
+			<span class="badge rounded-pill bg-light text-forest border px-3 py-1 mb-2 small fw-semibold">
+				<i class="fa-solid fa-ticket me-1"></i> Customer Support Portal
+			</span>
+			<h1 class="editorial-title h2 fw-bold mb-1 text-dark">
+				My Support Tickets &amp; Case Tracking
+			</h1>
+			<p class="text-muted small mb-0">
+				Track administrator replies, review ticket timelines, reply to open cases, or look up a guest enquiry securely with your Access Token.
+			</p>
+		</div>
+		<div class="d-flex flex-wrap gap-2">
+			<a href="/support" class="btn btn-outline-secondary btn-sm rounded-pill px-3">
+				<i class="fa-solid fa-headset me-1"></i> Support Center
+			</a>
+			<a href="/support#ticket-form" class="btn btn-forest btn-sm rounded-pill px-3">
+				<i class="fa-solid fa-plus me-1"></i> New Support Ticket
+			</a>
+		</div>
+	</div>
+
+	<div class="row g-4">
+		<!-- Main Ticket List (Signed-in Customers) or Login Prompt -->
+		<div class="col-12 col-lg-8">
+			<% if (currUser && customerResult) { %>
+				<!-- KPI Summary -->
+				<div class="row g-3 mb-4">
+					<div class="col-6 col-md-3">
+						<div class="card border-0 shadow-sm rounded-4 h-100">
+							<div class="card-body py-3">
+								<div class="text-muted small text-uppercase fw-semibold">Total</div>
+								<div class="h4 fw-bold mb-0 font-tabular text-dark"><%= customerResult.stats.total %></div>
+							</div>
+						</div>
+					</div>
+					<div class="col-6 col-md-3">
+						<div class="card border-0 shadow-sm rounded-4 h-100">
+							<div class="card-body py-3">
+								<div class="text-muted small text-uppercase fw-semibold">Active</div>
+								<div class="h4 fw-bold mb-0 font-tabular text-primary"><%= customerResult.stats.active %></div>
+							</div>
+						</div>
+					</div>
+					<div class="col-6 col-md-3">
+						<div class="card border-0 shadow-sm rounded-4 h-100">
+							<div class="card-body py-3">
+								<div class="text-muted small text-uppercase fw-semibold">Needs Your Reply</div>
+								<div class="h4 fw-bold mb-0 font-tabular text-warning"><%= customerResult.stats.awaitingCustomer %></div>
+							</div>
+						</div>
+					</div>
+					<div class="col-6 col-md-3">
+						<div class="card border-0 shadow-sm rounded-4 h-100">
+							<div class="card-body py-3">
+								<div class="text-muted small text-uppercase fw-semibold">Resolved</div>
+								<div class="h4 fw-bold mb-0 font-tabular text-success"><%= customerResult.stats.resolved %></div>
+							</div>
+						</div>
+					</div>
+				</div>
+
+				<!-- Filter Form -->
+				<div class="card border-0 shadow-sm rounded-4 mb-4">
+					<div class="card-body p-3">
+						<form action="/support/tickets" method="GET" class="row g-2 align-items-end">
+							<div class="col-6 col-md-4">
+								<label for="custFilterStatus" class="form-label small fw-semibold text-muted mb-1">Status</label>
+								<select id="custFilterStatus" name="status" class="form-select form-select-sm">
+									<option value="all" <%= filters.status === 'all' ? 'selected' : '' %>>All Statuses</option>
+									<% ticketStatuses.forEach((st) => { %>
+										<option value="<%= st %>" <%= filters.status === st ? 'selected' : '' %>><%= st %></option>
+									<% }) %>
+								</select>
+							</div>
+							<div class="col-6 col-md-4">
+								<label for="custFilterCat" class="form-label small fw-semibold text-muted mb-1">Category</label>
+								<select id="custFilterCat" name="category" class="form-select form-select-sm">
+									<option value="all" <%= filters.category === 'all' ? 'selected' : '' %>>All Categories</option>
+									<% ticketCategories.forEach((cat) => { %>
+										<option value="<%= cat %>" <%= filters.category === cat ? 'selected' : '' %>><%= cat %></option>
+									<% }) %>
+								</select>
+							</div>
+							<div class="col-12 col-md-4 d-flex gap-2">
+								<button type="submit" class="btn btn-forest btn-sm rounded-pill px-3 flex-fill">Apply</button>
+								<a href="/support/tickets" class="btn btn-outline-secondary btn-sm rounded-pill px-3">Reset</a>
+							</div>
+						</form>
+					</div>
+				</div>
+
+				<!-- Ticket Cards / Table -->
+				<div class="card border-0 shadow-sm rounded-4 overflow-hidden">
+					<% if (!customerResult.tickets.length) { %>
+						<div class="card-body text-center py-5">
+							<i class="fa-regular fa-clipboard fa-2x text-muted mb-3"></i>
+							<h2 class="h5 fw-bold text-dark">No support tickets found</h2>
+							<p class="small text-muted mb-3">You haven't submitted any support tickets matching these filters yet.</p>
+							<a href="/support#ticket-form" class="btn btn-forest btn-sm rounded-pill px-4">Create Support Ticket</a>
+						</div>
+					<% } else { %>
+						<div class="table-responsive">
+							<table class="table table-hover align-middle mb-0">
+								<thead class="table-light small text-uppercase text-muted">
+									<tr>
+										<th class="ps-4">Ticket</th>
+										<th>Category &amp; Priority</th>
+										<th>Status</th>
+										<th>Updated</th>
+										<th class="text-end pe-4">View</th>
+									</tr>
+								</thead>
+								<tbody>
+									<% customerResult.tickets.forEach((t) => { %>
+										<tr>
+											<td class="ps-4 py-3">
+												<div class="fw-bold text-dark">
+													<a href="/support/tickets/<%= t.ticketId %>" class="text-decoration-none text-dark">
+														<%= t.subject %>
+													</a>
+												</div>
+												<div class="small text-muted">
+													<code><%= t.ticketId %></code>
+													<% if (t.booking && t.booking.listing) { %>
+														&bull; Booking: <%= t.booking.listing.title %> (<%= t.booking.status %>)
+													<% } %>
+												</div>
+											</td>
+											<td>
+												<span class="badge rounded-pill bg-light text-dark border small"><%= t.category %></span>
+												<span class="badge rounded-pill <%= t.priority === 'urgent' ? 'bg-danger text-white' : (t.priority === 'high' ? 'bg-warning text-dark' : 'bg-secondary-subtle text-secondary-emphasis') %> small"><%= t.priority %></span>
+											</td>
+											<td>
+												<span class="badge rounded-pill <%= t.status === 'resolved' || t.status === 'closed' ? 'bg-success-subtle text-success border border-success-subtle' : (t.status === 'awaiting_customer' ? 'bg-warning-subtle text-warning-emphasis border border-warning-subtle' : 'bg-primary-subtle text-primary-emphasis border border-primary-subtle') %>">
+													<%= t.status %>
+												</span>
+											</td>
+											<td class="small text-muted font-tabular">
+												<%= new Date(t.updatedAt).toISOString().slice(0, 10) %>
+											</td>
+											<td class="text-end pe-4">
+												<a href="/support/tickets/<%= t.ticketId %>" class="btn btn-forest-outline btn-sm rounded-pill px-3">Open Thread</a>
+											</td>
+										</tr>
+									<% }) %>
+								</tbody>
+							</table>
+						</div>
+					<% } %>
+				</div>
+			<% } else { %>
+				<div class="card border-0 shadow-sm rounded-4 p-4 p-md-5 text-center">
+					<i class="fa-solid fa-user-lock fa-2x text-forest mb-3"></i>
+					<h2 class="h4 fw-bold text-dark mb-2">Sign in to view all your support tickets</h2>
+					<p class="small text-muted mb-4">
+						Customer support tickets, booking queries, and refund requests are strictly protected per verified account. Sign in to inspect all your cases, or use the secure Guest Ticket Lookup form on the right.
+					</p>
+					<div class="d-flex flex-wrap justify-content-center gap-2">
+						<a href="/login" class="btn btn-forest rounded-pill px-4">Sign In to Account</a>
+						<a href="/support#ticket-form" class="btn btn-forest-outline rounded-pill px-4">Create General / Guest Ticket</a>
+					</div>
+				</div>
+			<% } %>
+		</div>
+
+		<!-- Guest Token Verification Lookup Column -->
+		<div class="col-12 col-lg-4">
+			<div class="card border-0 shadow-sm rounded-4">
+				<div class="card-header bg-white border-bottom py-3 px-4 fw-bold text-dark small text-uppercase">
+					<i class="fa-solid fa-key me-1 text-warning"></i> Secure Guest Ticket Lookup
+				</div>
+				<div class="card-body p-4">
+					<p class="small text-muted mb-3">
+						Submitted a support enquiry without signing in? Enter both your <strong>Ticket ID</strong> and the <strong>Access Token</strong> provided upon creation.
+					</p>
+					<form action="/support/tickets/lookup" method="POST">
+						<input type="hidden" name="_csrf" value="<%= csrfToken %>">
+						<div class="mb-3">
+							<label for="lookupTicketId" class="form-label small fw-semibold">Ticket ID</label>
+							<input type="text" id="lookupTicketId" name="ticketId" class="form-control" required placeholder="TKT-YYYYMMDD-XXXXXX">
+						</div>
+						<div class="mb-3">
+							<label for="lookupGuestToken" class="form-label small fw-semibold">Guest Access Token</label>
+							<input type="password" id="lookupGuestToken" name="token" class="form-control" required minlength="32" placeholder="Paste your 64-char secret access token">
+						</div>
+						<button type="submit" class="btn btn-forest w-100 rounded-pill">
+							<i class="fa-solid fa-magnifying-glass me-1"></i> Verify &amp; Open Ticket
+						</button>
+					</form>
+				</div>
+			</div>
+		</div>
+	</div>
+</div>

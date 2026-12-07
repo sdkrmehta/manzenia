@@ -90,7 +90,7 @@ function classifyDeterministicMeta(message = "") {
 			suggestedPriority: isComplaint ? "high" : "medium",
 			needsEscalation: true,
 			escalationReason: "Customer requested human administrator support or ticket escalation.",
-			navTargets: ["/support#ticket-form", "/support#ticket-tracking"],
+			navTargets: ["/support#ticket-form", "/support/tickets"],
 		};
 	}
 
@@ -636,7 +636,7 @@ class SupportChatService {
 					isOfficialPolicy: Boolean(k.isOfficialPolicy),
 				})),
 				suggestedActions: buildSuggestedActions({
-					navTargets: ["/support#ticket-form", "/support#ticket-tracking"],
+					navTargets: ["/support#ticket-form", "/support/tickets"],
 					citedArticles: topKb,
 					needsEscalation: true,
 					language: targetLanguage,

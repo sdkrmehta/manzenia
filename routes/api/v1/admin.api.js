@@ -42,4 +42,10 @@ router.get("/support/settings", wrapAsync(supportAdminController.apiGetSettings)
 router.patch("/support/settings", wrapAsync(supportAdminController.updateSettings));
 router.patch("/support/settings/toggle-chatbot", wrapAsync(supportAdminController.toggleChatbotEnabled));
 
+// Customer Support Ticket Management API (Phase 6)
+router.get("/support/tickets", wrapAsync(supportAdminController.apiListTickets));
+router.get("/support/tickets/:ticketId", wrapAsync(supportAdminController.apiGetTicket));
+router.patch("/support/tickets/:ticketId", wrapAsync(supportAdminController.updateTicket));
+router.post("/support/tickets/:ticketId/reply", wrapAsync(supportAdminController.replyToTicket));
+
 module.exports = router;

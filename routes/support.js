@@ -3,11 +3,20 @@ const router = express.Router();
 const wrapAsync = require("../utils/wrapAsync");
 const supportController = require("../controllers/support.controller");
 const supportApiRouter = require("./api/v1/support.api");
+const { supportTicketLimiter } = require("../config/security");
 const ApiResponse = require("../utils/apiResponse");
 const env = require("../config/env");
 
 // Dedicated Customer Support Center SSR Page (/support)
 router.get("/", wrapAsync(supportController.renderSupportPage));
+
+// Customer Ticket Dashboard & Verified Guest Ticket Access (/support/tickets*)
+router.get("/tickets", wrapAsync(supportController.renderTicketDashboard));
+router.post("/tickets/lookup", wrapAsync(supportController.lookupGuestTicket));
+router.post("/tickets", supportTicketLimiter, wrapAsync(supportController.createTicket));
+router.get("/tickets/:ticketId", wrapAsync(supportController.renderTicketDetail));
+router.post("/tickets/:ticketId/reply", supportTicketLimiter, wrapAsync(supportController.replyToTicket));
+router.post("/tickets/:ticketId/reopen", supportTicketLimiter, wrapAsync(supportController.reopenTicket));
 
 // Public Support Chatbot & Knowledge JSON endpoints (/support/api/*)
 router.use("/api", supportApiRouter);

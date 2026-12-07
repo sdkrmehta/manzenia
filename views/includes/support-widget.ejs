@@ -57,8 +57,31 @@
 			<div id="mzSupportWidgetTicketBanner" class="px-3 py-2 bg-warning-subtle border-bottom small d-none">
 				<div class="d-flex align-items-center justify-content-between gap-2">
 					<span class="text-warning-emphasis fw-semibold">Need administrator review?</span>
-					<a href="/support#ticket-form" class="btn btn-warning btn-sm rounded-pill py-0 px-2 fw-semibold">Create Ticket</a>
+					<div class="d-flex gap-1">
+						<button type="button" id="mzSupportWidgetEscalateBtn" class="btn btn-warning btn-sm rounded-pill py-0 px-2 fw-semibold">Quick Ticket</button>
+						<a href="/support#ticket-form" class="btn btn-outline-dark btn-sm rounded-pill py-0 px-2">Full Form</a>
+					</div>
 				</div>
+			</div>
+
+			<!-- Inline Quick Ticket Creation Drawer Inside Floating Widget -->
+			<div id="mzSupportWidgetTicketDrawer" class="p-3 bg-white border-bottom small d-none">
+				<div class="d-flex align-items-center justify-content-between mb-2">
+					<strong class="text-dark">Create Support Ticket</strong>
+					<button type="button" id="mzSupportCloseTicketDrawer" class="btn-close btn-sm" aria-label="Close ticket form"></button>
+				</div>
+				<form id="mzSupportQuickTicketForm">
+					<input type="text" id="mzQuickTicketSubject" class="form-control form-control-sm mb-2" required minlength="3" maxlength="200" placeholder="Issue subject *">
+					<% if (!currUser) { %>
+						<input type="text" id="mzQuickGuestName" class="form-control form-control-sm mb-2" required minlength="2" maxlength="120" placeholder="Your Full Name *">
+						<input type="email" id="mzQuickGuestEmail" class="form-control form-control-sm mb-2" required maxlength="180" placeholder="Your Email Address *">
+					<% } %>
+					<textarea id="mzQuickTicketDesc" class="form-control form-control-sm mb-2" rows="2" required minlength="5" maxlength="2000" placeholder="Describe your issue..."></textarea>
+					<div id="mzQuickTicketError" class="text-danger small mb-2 d-none"></div>
+					<button type="submit" id="mzQuickTicketSubmitBtn" class="btn btn-forest btn-sm w-100 rounded-pill">
+						Submit Ticket
+					</button>
+				</form>
 			</div>
 
 			<div id="mzSupportWidgetMessages" class="mz-support-messages" role="log" aria-live="polite"></div>

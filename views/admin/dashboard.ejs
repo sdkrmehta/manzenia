@@ -25,6 +25,12 @@
 					<span class="badge bg-danger rounded-pill ms-1 font-tabular"><%= metrics.moderation.flaggedReviewsCount %></span>
 				<% } %>
 			</a>
+			<a href="/admin/support/tickets" class="btn btn-forest btn-sm rounded-pill px-3">
+				<i class="fa-solid fa-ticket me-1"></i> Support Tickets
+				<% if (typeof supportSummary !== "undefined" && supportSummary && supportSummary.activeTickets > 0) { %>
+					<span class="badge bg-light text-forest rounded-pill ms-1 font-tabular"><%= supportSummary.activeTickets %></span>
+				<% } %>
+			</a>
 			<a href="/admin/support/knowledge" class="btn btn-forest-outline btn-sm rounded-pill px-3">
 				<i class="fa-solid fa-headset me-1"></i> Support Knowledge
 				<% if (typeof supportSummary !== "undefined" && supportSummary) { %>

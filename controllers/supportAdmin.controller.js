@@ -1,11 +1,14 @@
 const SupportKnowledgeService = require("../services/supportKnowledge.service");
 const SupportFoundationService = require("../services/supportFoundation.service");
+const SupportTicketService = require("../services/supportTicket.service");
 const ApiResponse = require("../utils/apiResponse");
 const {
 	SUPPORT_KB_TYPES,
 	SUPPORT_KB_CATEGORIES,
 	SUPPORT_LANGUAGES,
 	SUPPORT_TICKET_CATEGORIES,
+	SUPPORT_TICKET_PRIORITIES,
+	SUPPORT_TICKET_STATUSES,
 	SUPPORT_NOTIFICATION_EVENTS,
 } = require("../utils/supportHelpers");
 
@@ -146,6 +149,8 @@ function getMetadataOptions() {
 		categories: SUPPORT_KB_CATEGORIES,
 		languages: SUPPORT_LANGUAGES,
 		ticketCategories: SUPPORT_TICKET_CATEGORIES,
+		ticketPriorities: SUPPORT_TICKET_PRIORITIES,
+		ticketStatuses: SUPPORT_TICKET_STATUSES,
 		notificationEvents: SUPPORT_NOTIFICATION_EVENTS,
 	};
 }
@@ -455,6 +460,148 @@ class SupportAdminController {
 		req.flash("success", `Customer support chatbot is now ${stateLabel}.`);
 		const returnTo = req.body.returnTo === "settings" ? "/admin/support/settings" : "/admin/support/knowledge";
 		return res.redirect(returnTo);
+	}
+
+	/**
+	 * Web UI: Admin Ticket Queue & Search Console (/admin/support/tickets).
+	 */
+	static async renderTicketList(req, res) {
+		const filters = {
+			search: String(req.query.search || "").trim(),
+			status: String(req.query.status || "all").trim(),
+			priority: String(req.query.priority || "all").trim(),
+			category: String(req.query.category || "all").trim(),
+			assigned: String(req.query.assigned || "all").trim(),
+			escalatedOnly: req.query.escalated === "true",
+			page: Math.max(1, Number.parseInt(req.query.page, 10) || 1),
+			limit: 20,
+		};
+		const ticketResult = await SupportTicketService.listAdminTickets(filters);
+		return res.render("admin/support/tickets.ejs", {
+			ticketResult,
+			filters,
+			options: getMetadataOptions(),
+		});
+	}
+
+	/**
+	 * Web UI: Admin Single Ticket Detail, Reply & Internal Notes (/admin/support/tickets/:ticketId).
+	 */
+	static async renderTicketDetail(req, res) {
+		const [detail, adminQueueMeta] = await Promise.all([
+			SupportTicketService.getTicketDetails(req.params.ticketId, { user: req.user }),
+			SupportTicketService.listAdminTickets({ limit: 1 }),
+		]);
+		return res.render("admin/support/ticket-detail.ejs", {
+			detail,
+			admins: adminQueueMeta.admins || [],
+			options: getMetadataOptions(),
+		});
+	}
+
+	/**
+	 * API: Admin ticket queue listing.
+	 */
+	static async apiListTickets(req, res) {
+		const filters = {
+			search: String(req.query.search || "").trim(),
+			status: String(req.query.status || "all").trim(),
+			priority: String(req.query.priority || "all").trim(),
+			category: String(req.query.category || "all").trim(),
+			assigned: String(req.query.assigned || "all").trim(),
+			escalatedOnly: req.query.escalated === "true",
+			page: Math.max(1, Number.parseInt(req.query.page, 10) || 1),
+			limit: Math.min(50, Math.max(1, Number.parseInt(req.query.limit, 10) || 20)),
+		};
+		const result = await SupportTicketService.listAdminTickets(filters);
+		return ApiResponse.success(res, result, "Admin support tickets retrieved.");
+	}
+
+	/**
+	 * API: Admin single ticket detail (including internal notes).
+	 */
+	static async apiGetTicket(req, res) {
+		const detail = await SupportTicketService.getTicketDetails(req.params.ticketId, {
+			user: req.user,
+		});
+		return ApiResponse.success(res, detail, "Support ticket details retrieved.");
+	}
+
+	/**
+	 * Web UI + API: Admin update status, priority, or assigned admin.
+	 */
+	static async updateTicket(req, res, next) {
+		const updates = {};
+		if (req.body.status !== undefined && String(req.body.status).trim()) {
+			updates.status = req.body.status;
+		}
+		if (req.body.priority !== undefined && String(req.body.priority).trim()) {
+			updates.priority = req.body.priority;
+		}
+		if (req.body.assignedAdmin !== undefined) {
+			updates.assignedAdmin = req.body.assignedAdmin || null;
+		}
+		if (req.body.note !== undefined) {
+			updates.note = req.body.note;
+		}
+
+		try {
+			const ticket = await SupportTicketService.updateAdminTicket(
+				req.params.ticketId,
+				updates,
+				req.user,
+				{ ipAddress: req.ip },
+			);
+
+			if (isApiRequest(req)) {
+				return ApiResponse.success(res, { ticket }, `Ticket ${ticket.ticketId} updated.`);
+			}
+
+			req.flash("success", `Ticket ${ticket.ticketId} updated successfully.`);
+			return res.redirect(`/admin/support/tickets/${ticket.ticketId}`);
+		} catch (err) {
+			if (!isApiRequest(req) && err && err.statusCode === 400) {
+				req.flash("error", err.message);
+				return res.redirect(`/admin/support/tickets/${String(req.params.ticketId).trim().toUpperCase()}`);
+			}
+			return next(err);
+		}
+	}
+
+	/**
+	 * Web UI + API: Admin post public reply or internal note on a ticket.
+	 */
+	static async replyToTicket(req, res, next) {
+		const isInternalNote = parseCheckboxValue(req.body.isInternalNote) === true;
+		try {
+			const msg = await SupportTicketService.postAdminReply(
+				req.params.ticketId,
+				{
+					body: req.body?.body,
+					isInternalNote,
+					nextStatus: req.body?.nextStatus,
+				},
+				req.user,
+				{ ipAddress: req.ip },
+			);
+
+			if (isApiRequest(req)) {
+				return ApiResponse.created(
+					res,
+					{ message: msg },
+					isInternalNote ? "Internal admin note added." : "Reply sent to customer.",
+				);
+			}
+
+			req.flash("success", isInternalNote ? "Internal admin note saved." : "Reply sent to customer.");
+			return res.redirect(`/admin/support/tickets/${String(req.params.ticketId).trim().toUpperCase()}`);
+		} catch (err) {
+			if (!isApiRequest(req) && err && err.statusCode === 400) {
+				req.flash("error", err.message);
+				return res.redirect(`/admin/support/tickets/${String(req.params.ticketId).trim().toUpperCase()}`);
+			}
+			return next(err);
+		}
 	}
 }
 

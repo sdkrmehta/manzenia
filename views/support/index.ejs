@@ -128,40 +128,90 @@
 			</div>
 		</div>
 
-		<!-- Sidebar: Ticket Creation, Tracking, Policies & Contact Info -->
+		<!-- Sidebar: Real Ticket Creation Form, Ticket Tracking, Policies & Contact Info -->
 		<div class="col-12 col-lg-4">
 			<!-- Create Support Ticket Card -->
 			<div id="ticket-form" class="card border-0 shadow-sm rounded-4 mb-3">
 				<div class="card-body p-4">
-					<h2 class="h5 fw-bold text-dark mb-2">
+					<h2 class="h5 fw-bold text-dark mb-1">
 						<i class="fa-solid fa-ticket me-2 text-warning"></i>Create a Support Ticket
 					</h2>
 					<p class="small text-muted mb-3">
-						Need human administrator assistance with a failed payment deduction, dispute, refund, or booking modification?
+						Need human administrator assistance with a failed payment, dispute, refund, or account issue?
 					</p>
-					<% if (currUser) { %>
-						<p class="small text-success fw-semibold mb-2">
-							<i class="fa-solid fa-circle-check me-1"></i>Signed in as <%= currUser.username %> — booking-linked requests stay private to your account.
-						</p>
-					<% } else { %>
-						<p class="small text-muted mb-3">
-							For private booking or payment lookups, please sign in first so your account ownership is verified.
-						</p>
+					<% if (ticketPrefill && ticketPrefill.fromChat) { %>
+						<div class="alert alert-info py-2 px-3 small mb-3">
+							Escalate your question directly to our support queue below.
+						</div>
 					<% } %>
-					<div class="d-grid gap-2">
-						<% if (!currUser) { %>
-							<a href="/login" class="btn btn-forest btn-sm rounded-pill">
-								<i class="fa-solid fa-arrow-right-to-bracket me-1"></i> Sign In for Account &amp; Booking Help
-							</a>
+					<form id="mzSupportTicketCreateForm" action="/support/tickets" method="POST">
+						<input type="hidden" name="_csrf" value="<%= csrfToken %>">
+						<input type="hidden" name="source" value="support_page">
+						<input type="hidden" name="language" value="<%= activeLang %>">
+
+						<div class="mb-2">
+							<label for="ticketSubject" class="form-label small fw-semibold mb-1">Subject *</label>
+							<input type="text" id="ticketSubject" name="subject" class="form-control form-control-sm" required minlength="3" maxlength="200" value="<%= ticketPrefill ? ticketPrefill.subject : '' %>" placeholder="Brief summary of your issue">
+						</div>
+
+						<div class="row g-2 mb-2">
+							<div class="col-7">
+								<label for="ticketCategory" class="form-label small fw-semibold mb-1">Category</label>
+								<select id="ticketCategory" name="category" class="form-select form-select-sm">
+									<% (ticketCategories || []).forEach((cat) => { %>
+										<option value="<%= cat %>" <%= (ticketPrefill && ticketPrefill.category === cat) ? 'selected' : '' %>><%= cat %></option>
+									<% }) %>
+								</select>
+							</div>
+							<div class="col-5">
+								<label for="ticketPriority" class="form-label small fw-semibold mb-1">Priority</label>
+								<select id="ticketPriority" name="priority" class="form-select form-select-sm">
+									<option value="low" <%= (ticketPrefill && ticketPrefill.priority === 'low') ? 'selected' : '' %>>Low</option>
+									<option value="medium" <%= (!ticketPrefill || ticketPrefill.priority === 'medium') ? 'selected' : '' %>>Medium</option>
+									<option value="high" <%= (ticketPrefill && ticketPrefill.priority === 'high') ? 'selected' : '' %>>High</option>
+									<option value="urgent" <%= (ticketPrefill && ticketPrefill.priority === 'urgent') ? 'selected' : '' %>>Urgent</option>
+								</select>
+							</div>
+						</div>
+
+						<% if (currUser) { %>
+							<% if (Array.isArray(selectableBookings) && selectableBookings.length > 0) { %>
+								<div class="mb-2">
+									<label for="ticketBookingId" class="form-label small fw-semibold mb-1">Related Booking (optional)</label>
+									<select id="ticketBookingId" name="bookingId" class="form-select form-select-sm">
+										<option value="">-- General / No specific booking --</option>
+										<% selectableBookings.forEach((b) => { %>
+											<option value="<%= b._id %>">
+												<%= (b.listing && b.listing.title) || 'Stay' %> (<%= new Date(b.checkIn).toISOString().slice(0, 10) %> - <%= b.status %>)
+											</option>
+										<% }) %>
+									</select>
+								</div>
+							<% } %>
 						<% } else { %>
-							<a href="/bookings" class="btn btn-forest btn-sm rounded-pill">
-								<i class="fa-solid fa-suitcase-rolling me-1"></i> Open My Bookings
-							</a>
+							<div class="p-2 rounded-3 bg-light border mb-2">
+								<div class="small fw-semibold text-dark mb-1">Verified Guest Contact Info</div>
+								<div class="mb-2">
+									<input type="text" name="guestContact[fullName]" class="form-control form-control-sm" required minlength="2" maxlength="120" placeholder="Your Full Name *">
+								</div>
+								<div class="mb-2">
+									<input type="email" name="guestContact[email]" class="form-control form-control-sm" required maxlength="180" placeholder="Your Email Address *">
+								</div>
+								<div>
+									<input type="text" name="guestContact[phone]" class="form-control form-control-sm" maxlength="30" placeholder="Phone Number (optional)">
+								</div>
+							</div>
 						<% } %>
-						<a href="mailto:<%= supportContactEmail %>?subject=Manzenia%20Customer%20Support%20Request" class="btn btn-forest-outline btn-sm rounded-pill">
-							<i class="fa-regular fa-envelope me-1"></i> Email Support Desk
-						</a>
-					</div>
+
+						<div class="mb-3">
+							<label for="ticketDescription" class="form-label small fw-semibold mb-1">Description *</label>
+							<textarea id="ticketDescription" name="description" class="form-control form-control-sm" rows="3" required minlength="5" maxlength="4000" placeholder="Describe the issue clearly (do not enter card CVVs, passwords, or UPI PINs)..."></textarea>
+						</div>
+
+						<button type="submit" class="btn btn-forest btn-sm w-100 rounded-pill fw-semibold">
+							<i class="fa-solid fa-paper-plane me-1"></i> Submit Support Ticket
+						</button>
+					</form>
 				</div>
 			</div>
 
@@ -172,12 +222,24 @@
 						<i class="fa-solid fa-magnifying-glass-location me-2 text-success"></i>Customer Ticket Tracking
 					</h2>
 					<p class="small text-muted mb-3">
-						Your support ticket history and status updates are protected per account (and secured with high-entropy access tokens for guest enquiries).
+						View submitted tickets, read administrator responses, or look up a guest enquiry using its secure Access Token.
 					</p>
-					<div class="d-flex flex-wrap gap-2">
-						<a href="/bookings" class="btn btn-outline-secondary btn-sm rounded-pill">My Bookings</a>
-						<a href="/profile" class="btn btn-outline-secondary btn-sm rounded-pill">My Profile</a>
+					<div class="d-grid gap-2 mb-3">
+						<a href="/support/tickets" class="btn btn-forest-outline btn-sm rounded-pill">
+							<i class="fa-solid fa-list-check me-1"></i> Open Support Tickets Dashboard
+						</a>
 					</div>
+					<form action="/support/tickets/lookup" method="POST" class="border-top pt-3">
+						<input type="hidden" name="_csrf" value="<%= csrfToken %>">
+						<div class="small fw-semibold text-dark mb-2">Quick Guest Ticket Lookup</div>
+						<div class="mb-2">
+							<input type="text" name="ticketId" class="form-control form-control-sm" required placeholder="Ticket ID (TKT-...)">
+						</div>
+						<div class="mb-2">
+							<input type="password" name="token" class="form-control form-control-sm" required placeholder="Guest Access Token">
+						</div>
+						<button type="submit" class="btn btn-outline-secondary btn-sm w-100 rounded-pill">Lookup Guest Ticket</button>
+					</form>
 				</div>
 			</div>
 

@@ -156,6 +156,9 @@
 						<li><a class="dropdown-item" href="/bookings/host"><i class="fa-solid fa-list-check me-2 text-muted"></i>Host Reservations</a></li>
 						<li><a class="dropdown-item" href="/listings/new"><i class="fa-solid fa-house-chimney me-2 text-muted"></i>Host your home</a></li>
 						<li><a class="dropdown-item" href="/support"><i class="fa-solid fa-headset me-2 text-muted"></i>Help &amp; Support</a></li>
+						<% if (navUser) { %>
+							<li><a class="dropdown-item" href="/support/tickets"><i class="fa-solid fa-ticket me-2 text-muted"></i>My Support Tickets</a></li>
+						<% } %>
 						<li><a class="dropdown-item" href="#wishlist" data-action="openWishlistModal()"><i class="fa-regular fa-heart me-2 text-muted"></i>Saved Wishlist</a></li>
 						<li><hr class="dropdown-divider my-1"></li>
 						<li>
@@ -172,6 +175,9 @@
 						<li><hr class="dropdown-divider my-1"></li>
 						<li><a class="dropdown-item" href="/listings/new"><i class="fa-solid fa-house-chimney me-2 text-muted"></i>Host your home</a></li>
 						<li><a class="dropdown-item" href="/support"><i class="fa-solid fa-headset me-2 text-muted"></i>Help &amp; Support</a></li>
+						<% if (navUser) { %>
+							<li><a class="dropdown-item" href="/support/tickets"><i class="fa-solid fa-ticket me-2 text-muted"></i>My Support Tickets</a></li>
+						<% } %>
 						<li><a class="dropdown-item" href="#wishlist" data-action="openWishlistModal()"><i class="fa-regular fa-heart me-2 text-muted"></i>Saved Wishlist</a></li>
 						<li><a class="dropdown-item" href="/terms"><i class="fa-regular fa-file-lines me-2 text-muted"></i>Terms of Service</a></li>
 						<li><a class="dropdown-item" href="/privacy"><i class="fa-regular fa-shield me-2 text-muted"></i>Privacy Policy</a></li>
