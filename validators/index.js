@@ -32,6 +32,18 @@ const {
 	wishlistToggleSchema,
 } = require("./ai.validator");
 
+const {
+	supportChatMessageSchema,
+	guestContactSchema,
+	supportTicketCreateSchema,
+	supportTicketReplySchema,
+	supportTicketUpdateSchema,
+	supportTicketReopenSchema,
+	supportKnowledgeItemSchema,
+	supportBookingActionSchema,
+	supportSettingsSchema,
+} = require("./support.validator");
+
 module.exports = {
 	listingSchema,
 	reviewSchema,
@@ -54,4 +66,13 @@ module.exports = {
 	preprocessRecommendationInput,
 	chatMessageSchema,
 	wishlistToggleSchema,
+	supportChatMessageSchema,
+	guestContactSchema,
+	supportTicketCreateSchema,
+	supportTicketReplySchema,
+	supportTicketUpdateSchema,
+	supportTicketReopenSchema,
+	supportKnowledgeItemSchema,
+	supportBookingActionSchema,
+	supportSettingsSchema,
 };

@@ -68,6 +68,14 @@ async function syncAllIndexes() {
 		require("../models/notification"),
 		require("../models/conversation"),
 		require("../models/message"),
+		require("../models/supportConversation"),
+		require("../models/supportTicket"),
+		require("../models/supportMessage"),
+		require("../models/supportKnowledgeItem"),
+		require("../models/supportBookingRequest"),
+		require("../models/supportNotification"),
+		require("../models/supportAuditLog"),
+		require("../models/supportSettings"),
 	];
 
 	const results = [];

@@ -357,6 +357,54 @@ const aiQuotaCooldownMs = Math.min(
 	Math.max(1000, parseInt(process.env.AI_QUOTA_COOLDOWN_MS, 10) || 60000),
 );
 
+const supportChatbotEnabled = parseBooleanEnv(process.env.SUPPORT_CHATBOT_ENABLED, true);
+const rawSupportGeminiApiKey = resolveEnvSecret("SUPPORT_GEMINI_API_KEY");
+const explicitSupportGeminiApiKey = isRealGeminiApiKey(rawSupportGeminiApiKey)
+	? rawSupportGeminiApiKey
+	: "";
+const supportGeminiApiKey = explicitSupportGeminiApiKey || geminiApiKey;
+const supportGeminiModel =
+	String(process.env.SUPPORT_GEMINI_MODEL || geminiModel || "gemini-3.8-flash").trim() ||
+	"gemini-3.8-flash";
+const supportChatbotRequestLimit = Math.max(
+	1,
+	parseInt(process.env.SUPPORT_CHATBOT_REQUEST_LIMIT, 10) || 25,
+);
+const supportChatbotDailyLimit = Math.max(
+	1,
+	parseInt(process.env.SUPPORT_CHATBOT_DAILY_LIMIT, 10) || 200,
+);
+const supportChatbotTimeoutMs = Math.min(
+	60000,
+	Math.max(100, parseInt(process.env.SUPPORT_CHATBOT_TIMEOUT_MS, 10) || 10000),
+);
+const supportChatbotMaxMessageLength = Math.min(
+	4000,
+	Math.max(50, parseInt(process.env.SUPPORT_CHATBOT_MAX_MESSAGE_LENGTH, 10) || 1000),
+);
+const supportEmailNotificationsEnabled = parseBooleanEnv(
+	process.env.SUPPORT_EMAIL_NOTIFICATIONS_ENABLED,
+	true,
+);
+const rawSupportAdminEmail = String(process.env.SUPPORT_ADMIN_NOTIFICATION_EMAIL || "")
+	.trim()
+	.toLowerCase();
+const supportAdminNotificationEmail = /^\S+@\S+\.\S+$/.test(rawSupportAdminEmail)
+	? rawSupportAdminEmail
+	: supportEmail;
+const rawSupportGuestTokenSecret = resolveEnvSecret("SUPPORT_GUEST_TOKEN_SECRET");
+const supportGuestTokenSecret =
+	rawSupportGuestTokenSecret ||
+	(sessionSecret
+		? `support-guest-${sessionSecret}`
+		: "");
+
+if (isProduction && !rawSupportGuestTokenSecret) {
+	console.warn(
+		"[CONFIG WARNING] SUPPORT_GUEST_TOKEN_SECRET is unset in production; deriving guest ticket token HMAC key from SESSION_SECRET.",
+	);
+}
+
 const env = {
 	NODE_ENV: process.env.NODE_ENV || "development",
 	APP_NAME: String(process.env.APP_NAME || "Manzenia").trim() || "Manzenia",
@@ -458,6 +506,19 @@ const env = {
 	AI_RETRY_ATTEMPTS: aiRetryAttempts,
 	AI_RETRY_BASE_DELAY_MS: aiRetryBaseDelayMs,
 	AI_QUOTA_COOLDOWN_MS: aiQuotaCooldownMs,
+
+	// AI Customer Support System (independent configuration)
+	SUPPORT_CHATBOT_ENABLED: supportChatbotEnabled,
+	SUPPORT_GEMINI_API_KEY: supportGeminiApiKey,
+	SUPPORT_GEMINI_MODEL: supportGeminiModel,
+	isSupportGeminiConfigured: Boolean(supportGeminiApiKey),
+	SUPPORT_CHATBOT_REQUEST_LIMIT: supportChatbotRequestLimit,
+	SUPPORT_CHATBOT_DAILY_LIMIT: supportChatbotDailyLimit,
+	SUPPORT_CHATBOT_TIMEOUT_MS: supportChatbotTimeoutMs,
+	SUPPORT_CHATBOT_MAX_MESSAGE_LENGTH: supportChatbotMaxMessageLength,
+	SUPPORT_EMAIL_NOTIFICATIONS_ENABLED: supportEmailNotificationsEnabled,
+	SUPPORT_ADMIN_NOTIFICATION_EMAIL: supportAdminNotificationEmail,
+	SUPPORT_GUEST_TOKEN_SECRET: supportGuestTokenSecret,
 };
 
 // Basic startup validation

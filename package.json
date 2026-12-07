@@ -21,6 +21,7 @@
 		"audit:kdf": "node scripts/audit-password-migration.js",
 		"test": "node tests/runAllTests.js",
 		"test:all": "node tests/runAllTests.js",
+		"test:support:phase2": "node tests/support-phase2-models.test.js",
 		"test:ai:phase2": "node tests/ai-phase2-gemini.test.js",
 		"test:ai:phase3": "node tests/ai-phase3-engine.test.js",
 		"test:ai:phase4": "node tests/ai-phase4-form.test.js",
