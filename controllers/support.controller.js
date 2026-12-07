@@ -1,9 +1,48 @@
 const SupportChatService = require("../services/supportChat.service");
 const SupportKnowledgeService = require("../services/supportKnowledge.service");
 const ApiResponse = require("../utils/apiResponse");
-const { SUPPORT_LANGUAGES } = require("../utils/supportHelpers");
+const env = require("../config/env");
+const { SUPPORT_LANGUAGES, SUPPORT_KB_CATEGORIES } = require("../utils/supportHelpers");
 
 class SupportController {
+	/**
+	 * GET /support
+	 * Render dedicated Customer Support Center (embedded chatbot, FAQs, categories, ticket options, policies).
+	 */
+	static async renderSupportPage(req, res) {
+		const language = SUPPORT_LANGUAGES.includes(req.query.language) && req.query.language === "hi"
+			? "hi"
+			: "en";
+		const q = String(req.query.q || req.query.search || "").trim();
+		const category = SUPPORT_KB_CATEGORIES.includes(req.query.category)
+			? req.query.category
+			: "all";
+
+		const [knowledgeResult, categoriesSummary, initialChatState] = await Promise.all([
+			SupportKnowledgeService.searchKnowledge({
+				query: q,
+				category,
+				language,
+				publishedOnly: true,
+				limit: 12,
+				page: 1,
+			}),
+			SupportKnowledgeService.getPublishedCategoriesSummary(),
+			SupportChatService.getConversationState({
+				session: req.session || null,
+				user: req.user || null,
+				sessionKey: SupportChatService.buildSessionKey(req),
+			}),
+		]);
+
+		return res.render("support/index.ejs", {
+			knowledgeResult,
+			categoriesSummary,
+			initialChatState,
+			supportFilters: { q, category, language },
+			supportContactEmail: env.SUPPORT_ADMIN_NOTIFICATION_EMAIL || env.SUPPORT_EMAIL || "support@manzenia.com",
+		});
+	}
 	/**
 	 * GET /support/api/status & GET /api/v1/support/status
 	 * Sanitized public availability, supported languages, and quota status.

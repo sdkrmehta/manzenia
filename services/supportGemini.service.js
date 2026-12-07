@@ -37,18 +37,25 @@ const ALLOWED_COLLECT_FIELDS = Object.freeze([
 ]);
 
 const ALLOWED_NAVIGATION_TARGETS = Object.freeze([
+	"/home",
 	"/listings",
+	"/listings/new",
 	"/bookings",
+	"/bookings/host",
+	"/host/dashboard",
+	"/host/listings",
 	"/login",
 	"/signup",
 	"/verify-email",
 	"/profile",
-	"/host/listings/new",
+	"/messages",
+	"/notifications",
 	"/terms",
 	"/privacy",
 	"/support",
-	"/support/tickets",
 	"/support#ticket-form",
+	"/support#ticket-tracking",
+	"/support/tickets",
 ]);
 
 const NAVIGATION_ALLOWLIST_SET = new Set(ALLOWED_NAVIGATION_TARGETS);

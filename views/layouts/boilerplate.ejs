@@ -51,6 +51,9 @@
 
 		<!-- Manzenia Design System Styles -->
 		<link rel="stylesheet" href="/css/style.css?v=<%= typeof assetVersion !== 'undefined' ? assetVersion : '1' %>" />
+
+		<!-- Isolated Customer Support Widget & Hub Styles -->
+		<link rel="stylesheet" href="/css/support-widget.css?v=<%= typeof assetVersion !== 'undefined' ? assetVersion : '1' %>" />
 	</head>
 	<body>
 		<!-- Accessible Skip to Main Content Link -->
@@ -74,6 +77,9 @@
 		<!-- Floating Bottom-Right AI Launchers -->
 		<%- include("../includes/ai-floating-dock.ejs") %>
 
+		<!-- Isolated Customer Support Floating Widget -->
+		<%- include("../includes/support-widget.ejs") %>
+
 		<!-- Vendor & Application Scripts -->
 		<script
 			nonce="<%= cspNonce || '' %>"
@@ -89,5 +95,6 @@
 		></script>
 		<script nonce="<%= cspNonce || '' %>" src="/js/script.js?v=<%= typeof assetVersion !== 'undefined' ? assetVersion : '1' %>"></script>
 		<script nonce="<%= cspNonce || '' %>" src="/js/search.js?v=<%= typeof assetVersion !== 'undefined' ? assetVersion : '1' %>"></script>
+		<script nonce="<%= cspNonce || '' %>" src="/js/support-widget.js?v=<%= typeof assetVersion !== 'undefined' ? assetVersion : '1' %>"></script>
 	</body>
 </html>

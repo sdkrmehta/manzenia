@@ -35,13 +35,15 @@ const ACTION_LABEL_MAP = {
 		"/verify-email": "Verify Email OTP",
 		"/bookings": "View My Bookings",
 		"/listings": "Browse Properties",
-		"/host/listings/new": "List a Property",
+		"/listings/new": "List a Property",
+		"/host/dashboard": "Host Dashboard",
 		"/profile": "Account Profile",
 		"/terms": "Terms & Cancellation Policy",
 		"/privacy": "Privacy Policy",
 		"/support": "Support Center",
 		"/support/tickets": "Track Support Tickets",
 		"/support#ticket-form": "Create Support Ticket",
+		"/support#ticket-tracking": "Track Support Tickets",
 	},
 	hi: {
 		"/login": "खाते में लॉगिन करें",
@@ -49,13 +51,15 @@ const ACTION_LABEL_MAP = {
 		"/verify-email": "ईमेल OTP सत्यापित करें",
 		"/bookings": "मेरी बुकिंग देखें",
 		"/listings": "प्रॉपर्टी देखें",
-		"/host/listings/new": "प्रॉपर्टी लिस्ट करें",
+		"/listings/new": "प्रॉपर्टी लिस्ट करें",
+		"/host/dashboard": "होस्ट डैशबोर्ड",
 		"/profile": "मेरा प्रोफ़ाइल",
 		"/terms": "नियम और रद्दीकरण नीति",
 		"/privacy": "गोपनीयता नीति",
 		"/support": "सहायता केंद्र",
 		"/support/tickets": "सपोर्ट टिकट ट्रैक करें",
 		"/support#ticket-form": "सपोर्ट टिकट बनाएं",
+		"/support#ticket-tracking": "सपोर्ट टिकट ट्रैक करें",
 	},
 };
 
@@ -86,7 +90,7 @@ function classifyDeterministicMeta(message = "") {
 			suggestedPriority: isComplaint ? "high" : "medium",
 			needsEscalation: true,
 			escalationReason: "Customer requested human administrator support or ticket escalation.",
-			navTargets: ["/support#ticket-form", "/support/tickets"],
+			navTargets: ["/support#ticket-form", "/support#ticket-tracking"],
 		};
 	}
 
@@ -154,7 +158,7 @@ function classifyDeterministicMeta(message = "") {
 			suggestedPriority: "low",
 			needsEscalation: false,
 			escalationReason: "",
-			navTargets: ["/host/listings/new", "/listings"],
+			navTargets: ["/listings/new", "/host/dashboard", "/listings"],
 		};
 	}
 
@@ -632,7 +636,7 @@ class SupportChatService {
 					isOfficialPolicy: Boolean(k.isOfficialPolicy),
 				})),
 				suggestedActions: buildSuggestedActions({
-					navTargets: ["/support#ticket-form", "/support/tickets"],
+					navTargets: ["/support#ticket-form", "/support#ticket-tracking"],
 					citedArticles: topKb,
 					needsEscalation: true,
 					language: targetLanguage,

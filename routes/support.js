@@ -1,8 +1,13 @@
 const express = require("express");
 const router = express.Router();
+const wrapAsync = require("../utils/wrapAsync");
+const supportController = require("../controllers/support.controller");
 const supportApiRouter = require("./api/v1/support.api");
 const ApiResponse = require("../utils/apiResponse");
 const env = require("../config/env");
+
+// Dedicated Customer Support Center SSR Page (/support)
+router.get("/", wrapAsync(supportController.renderSupportPage));
 
 // Public Support Chatbot & Knowledge JSON endpoints (/support/api/*)
 router.use("/api", supportApiRouter);

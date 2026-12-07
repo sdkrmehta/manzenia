@@ -1,0 +1,328 @@
+<% layout("/layouts/boilerplate") %>
+<%
+	const activeLang = supportFilters.language === "hi" ? "hi" : "en";
+%>
+
+<div class="container-wide py-4 my-2">
+	<!-- Customer Support Introduction Hero -->
+	<section class="mz-support-hero rounded-4 p-4 p-lg-5 mb-4 shadow-sm">
+		<div class="row align-items-center g-4">
+			<div class="col-12 col-lg-8">
+				<span class="badge rounded-pill bg-light text-dark px-3 py-1 mb-2 fw-semibold">
+					<i class="fa-solid fa-headset me-1 text-success"></i> Manzenia Help &amp; Customer Support
+				</span>
+				<h1 class="editorial-title display-6 fw-bold text-white mb-2">
+					24/7 Customer Support &amp; Help Center
+				</h1>
+				<p class="text-white-50 mb-3">
+					Get instant automated answers in English and Hindi on bookings, Razorpay/UPI payments, cancellations, refunds, account verification, or property hosting—and escalate complex issues to Manzenia administrators anytime.
+				</p>
+				<div class="d-flex flex-wrap gap-2">
+					<a href="#mzSupportPageChatCard" class="btn btn-light btn-sm rounded-pill px-3 fw-semibold">
+						<i class="fa-regular fa-comments me-1 text-success"></i> Chat with Support AI
+					</a>
+					<a href="#mzSupportKnowledgeSection" class="btn btn-outline-light btn-sm rounded-pill px-3 fw-semibold">
+						<i class="fa-solid fa-book-open me-1"></i> Browse FAQs
+					</a>
+					<a href="#ticket-form" class="btn btn-warning btn-sm rounded-pill px-3 fw-semibold text-dark">
+						<i class="fa-solid fa-ticket me-1"></i> Support Ticket Options
+					</a>
+				</div>
+			</div>
+			<div class="col-12 col-lg-4">
+				<div class="bg-white text-dark rounded-4 p-3 shadow-sm">
+					<div class="d-flex align-items-center justify-content-between mb-2">
+						<span class="small fw-bold text-uppercase text-muted">Support Availability</span>
+						<span class="badge rounded-pill <%= initialChatState.chatbotEnabled ? 'bg-success-subtle text-success border border-success-subtle' : 'bg-danger-subtle text-danger border border-danger-subtle' %>">
+							<%= initialChatState.chatbotEnabled ? "AI Chatbot Active 24/7" : "Chatbot Paused" %>
+						</span>
+					</div>
+					<p class="small text-muted mb-2">
+						Automated assistant support is available 24/7. Administrator reviews for escalated tickets follow real support-team availability.
+					</p>
+					<div class="small fw-semibold">
+						<i class="fa-regular fa-envelope me-1 text-success"></i>
+						<a href="mailto:<%= supportContactEmail %>" class="text-decoration-none text-dark"><%= supportContactEmail %></a>
+					</div>
+				</div>
+			</div>
+		</div>
+	</section>
+
+	<!-- Primary Chatbot + Contact / Ticket Entry Points -->
+	<div class="row g-4 mb-5 align-items-start">
+		<!-- Dedicated Support Chatbot Column -->
+		<div class="col-12 col-lg-8">
+			<div id="mzSupportPageChatCard" class="card border-0 shadow-sm rounded-4 overflow-hidden mz-support-page-chat-card">
+				<div class="mz-support-panel-header">
+					<div>
+						<h2 class="mz-support-header-title">AI Customer Support Assistant</h2>
+						<p class="mz-support-header-subtitle">Multilingual Grounded Answers • Never share passwords, OTPs, card CVV, or UPI PINs</p>
+					</div>
+					<div class="mz-support-header-controls">
+						<button type="button" class="mz-support-icon-btn active" data-mz-lang="en" aria-pressed="true">EN</button>
+						<button type="button" class="mz-support-icon-btn" data-mz-lang="hi" aria-pressed="false">हिंदी</button>
+						<button type="button" id="mzSupportPageResetBtn" class="mz-support-icon-btn" title="Restart conversation" aria-label="Restart support chat">
+							<i class="fa-solid fa-rotate-right" aria-hidden="true"></i> Reset
+						</button>
+					</div>
+				</div>
+
+				<div class="mz-support-status-strip">
+					<div class="d-flex align-items-center gap-2">
+						<span id="mzSupportPageStatusDot" class="mz-support-status-dot <%= initialChatState.chatbotEnabled ? '' : 'is-paused' %>"></span>
+						<span id="mzSupportPageStatusText">
+							<%= initialChatState.chatbotEnabled ? "AI Support Online (24/7 Automated)" : (initialChatState.availabilityMessage || "Live chatbot temporarily paused") %>
+						</span>
+					</div>
+					<% if (currUser) { %>
+						<span class="badge rounded-pill bg-success-subtle text-success border border-success-subtle">Signed in: <%= currUser.username %></span>
+					<% } else { %>
+						<a href="/login" class="small fw-semibold text-decoration-none text-success">Sign in for booking help &rarr;</a>
+					<% } %>
+				</div>
+
+				<div id="mzSupportPageTicketBanner" class="px-4 py-2 bg-warning-subtle border-bottom small d-none">
+					<div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
+						<span class="text-warning-emphasis fw-semibold">
+							<i class="fa-solid fa-triangle-exclamation me-1"></i>
+							Administrator escalation recommended for this query.
+						</span>
+						<a href="#ticket-form" class="btn btn-warning btn-sm rounded-pill fw-semibold text-dark">Go to Ticket Request Options</a>
+					</div>
+				</div>
+
+				<div id="mzSupportPageMessages" class="mz-support-messages" role="log" aria-live="polite"></div>
+
+				<div id="mzSupportPageTyping" class="mx-3 mb-2 mz-support-typing d-none">
+					<span class="spinner-border spinner-border-sm text-success" role="status" aria-hidden="true"></span>
+					<span data-mz-typing-label>Preparing support response...</span>
+				</div>
+
+				<div id="mzSupportPageError" class="mz-support-error d-none" role="alert">
+					<span id="mzSupportPageErrorText"></span>
+					<button type="button" id="mzSupportPageErrorClose" class="btn-close btn-sm" aria-label="Dismiss error"></button>
+				</div>
+
+				<div id="mzSupportPagePrompts" class="mz-support-prompts" aria-label="Suggested support questions"></div>
+
+				<div class="mz-support-panel-footer">
+					<form id="mzSupportPageForm" class="mz-support-form">
+						<textarea
+							id="mzSupportPageInput"
+							class="mz-support-input"
+							rows="2"
+							maxlength="1000"
+							placeholder="Ask about bookings, payments, refunds, login..."
+							aria-label="Customer support message"
+						></textarea>
+						<button type="submit" id="mzSupportPageSendBtn" class="mz-support-send-btn" aria-label="Send support message">
+							<i class="fa-solid fa-paper-plane" aria-hidden="true"></i>
+						</button>
+					</form>
+					<div class="mz-support-footer-links">
+						<span id="mzSupportPageCharCount">0 / 1000</span>
+						<span>Grounded exclusively in verified Manzenia policies &amp; KB</span>
+					</div>
+				</div>
+			</div>
+		</div>
+
+		<!-- Sidebar: Ticket Creation, Tracking, Policies & Contact Info -->
+		<div class="col-12 col-lg-4">
+			<!-- Create Support Ticket Card -->
+			<div id="ticket-form" class="card border-0 shadow-sm rounded-4 mb-3">
+				<div class="card-body p-4">
+					<h2 class="h5 fw-bold text-dark mb-2">
+						<i class="fa-solid fa-ticket me-2 text-warning"></i>Create a Support Ticket
+					</h2>
+					<p class="small text-muted mb-3">
+						Need human administrator assistance with a failed payment deduction, dispute, refund, or booking modification?
+					</p>
+					<% if (currUser) { %>
+						<p class="small text-success fw-semibold mb-2">
+							<i class="fa-solid fa-circle-check me-1"></i>Signed in as <%= currUser.username %> — booking-linked requests stay private to your account.
+						</p>
+					<% } else { %>
+						<p class="small text-muted mb-3">
+							For private booking or payment lookups, please sign in first so your account ownership is verified.
+						</p>
+					<% } %>
+					<div class="d-grid gap-2">
+						<% if (!currUser) { %>
+							<a href="/login" class="btn btn-forest btn-sm rounded-pill">
+								<i class="fa-solid fa-arrow-right-to-bracket me-1"></i> Sign In for Account &amp; Booking Help
+							</a>
+						<% } else { %>
+							<a href="/bookings" class="btn btn-forest btn-sm rounded-pill">
+								<i class="fa-solid fa-suitcase-rolling me-1"></i> Open My Bookings
+							</a>
+						<% } %>
+						<a href="mailto:<%= supportContactEmail %>?subject=Manzenia%20Customer%20Support%20Request" class="btn btn-forest-outline btn-sm rounded-pill">
+							<i class="fa-regular fa-envelope me-1"></i> Email Support Desk
+						</a>
+					</div>
+				</div>
+			</div>
+
+			<!-- Ticket Tracking & Account Links Card -->
+			<div id="ticket-tracking" class="card border-0 shadow-sm rounded-4 mb-3">
+				<div class="card-body p-4">
+					<h2 class="h6 fw-bold text-dark text-uppercase mb-2">
+						<i class="fa-solid fa-magnifying-glass-location me-2 text-success"></i>Customer Ticket Tracking
+					</h2>
+					<p class="small text-muted mb-3">
+						Your support ticket history and status updates are protected per account (and secured with high-entropy access tokens for guest enquiries).
+					</p>
+					<div class="d-flex flex-wrap gap-2">
+						<a href="/bookings" class="btn btn-outline-secondary btn-sm rounded-pill">My Bookings</a>
+						<a href="/profile" class="btn btn-outline-secondary btn-sm rounded-pill">My Profile</a>
+					</div>
+				</div>
+			</div>
+
+			<!-- Official Policies & Navigation Links Card -->
+			<div class="card border-0 shadow-sm rounded-4">
+				<div class="card-body p-4">
+					<h2 class="h6 fw-bold text-dark text-uppercase mb-3">
+						<i class="fa-solid fa-scale-balanced me-2 text-success"></i>Verified Policies &amp; Quick Links
+					</h2>
+					<ul class="list-unstyled small mb-0 d-flex flex-column gap-2">
+						<li>
+							<a href="/terms" class="text-decoration-none fw-semibold text-dark">
+								<i class="fa-regular fa-file-lines me-2 text-success"></i>Terms, Cancellations &amp; Refunds
+							</a>
+						</li>
+						<li>
+							<a href="/privacy" class="text-decoration-none fw-semibold text-dark">
+								<i class="fa-solid fa-shield-halved me-2 text-success"></i>Privacy Policy &amp; Data Protection
+							</a>
+						</li>
+						<li>
+							<a href="/listings" class="text-decoration-none fw-semibold text-dark">
+								<i class="fa-solid fa-house me-2 text-success"></i>Browse Verified Stays
+							</a>
+						</li>
+						<li>
+							<a href="/listings/new" class="text-decoration-none fw-semibold text-dark">
+								<i class="fa-solid fa-key me-2 text-success"></i>Host Your Property on Manzenia
+							</a>
+						</li>
+					</ul>
+				</div>
+			</div>
+		</div>
+	</div>
+
+	<!-- Support Categories & Frequently Asked Questions Browser -->
+	<section id="mzSupportKnowledgeSection" class="pt-2 pb-5">
+		<div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-3">
+			<div>
+				<h2 class="editorial-title h3 fw-bold text-dark mb-1">Frequently Asked Questions &amp; Support Guides</h2>
+				<p class="text-muted small mb-0">
+					Browse verified platform answers managed by Manzenia administrators.
+				</p>
+			</div>
+			<span id="mzSupportFaqResultCount" class="badge rounded-pill bg-light text-forest border px-3 py-2 font-tabular">
+				<%= knowledgeResult.items.length %> articles
+			</span>
+		</div>
+
+		<!-- Search + Language Filter -->
+		<div class="card border-0 shadow-sm rounded-4 mb-3">
+			<div class="card-body p-3 p-md-4">
+				<form
+					id="mzSupportFaqSearchForm"
+					action="/support"
+					method="GET"
+					data-initial-cat="<%= supportFilters.category %>"
+					class="row g-2 align-items-end"
+				>
+					<div class="col-12 col-md-7">
+						<label for="mzSupportFaqSearchInput" class="form-label small fw-semibold text-muted mb-1">Search FAQs &amp; Policies</label>
+						<input
+							type="text"
+							id="mzSupportFaqSearchInput"
+							name="q"
+							class="form-control"
+							value="<%= supportFilters.q %>"
+							placeholder="Search cancellation, refund, Razorpay, UPI, OTP, hosting..."
+						>
+					</div>
+					<div class="col-6 col-md-3">
+						<label for="mzSupportFaqLangSelect" class="form-label small fw-semibold text-muted mb-1">Language</label>
+						<select id="mzSupportFaqLangSelect" name="language" class="form-select">
+							<option value="en" <%= activeLang === 'en' ? 'selected' : '' %>>English (EN)</option>
+							<option value="hi" <%= activeLang === 'hi' ? 'selected' : '' %>>Hindi (हिंदी)</option>
+						</select>
+					</div>
+					<div class="col-6 col-md-2 d-grid">
+						<button type="submit" class="btn btn-forest rounded-pill">
+							<i class="fa-solid fa-magnifying-glass me-1"></i> Search
+						</button>
+					</div>
+				</form>
+
+				<!-- Support Category Filter Chips -->
+				<div class="d-flex flex-wrap gap-2 mt-3" aria-label="Support categories">
+					<button
+						type="button"
+						class="btn btn-sm btn-outline-secondary rounded-pill mz-support-cat-btn <%= supportFilters.category === 'all' ? 'is-active' : '' %>"
+						data-mz-faq-cat="all"
+					>
+						All Categories
+					</button>
+					<% categoriesSummary.forEach((cat) => { %>
+						<button
+							type="button"
+							class="btn btn-sm btn-outline-secondary rounded-pill mz-support-cat-btn <%= supportFilters.category === cat.category ? 'is-active' : '' %>"
+							data-mz-faq-cat="<%= cat.category %>"
+						>
+							<%= cat.category %> (<%= cat.count %>)
+						</button>
+					<% }) %>
+				</div>
+			</div>
+		</div>
+
+		<!-- Knowledge Results -->
+		<div id="mzSupportFaqList">
+			<% if (!knowledgeResult.items.length) { %>
+				<div class="card border-0 shadow-sm rounded-4 p-4 text-center">
+					<h3 class="h6 fw-bold text-dark mb-1">No matching FAQs found</h3>
+					<p class="small text-muted mb-0">Try clearing your search or ask our AI support chatbot above.</p>
+				</div>
+			<% } else { %>
+				<% knowledgeResult.items.forEach((item) => { %>
+					<article class="card border-0 shadow-sm rounded-4 mb-3">
+						<div class="card-body p-4">
+							<div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+								<span class="badge rounded-pill bg-light text-forest border text-uppercase"><%= item.category %></span>
+								<% if (item.isOfficialPolicy) { %>
+									<span class="badge rounded-pill bg-info-subtle text-info-emphasis border border-info-subtle">Official Policy</span>
+								<% } %>
+							</div>
+							<h3 class="h5 fw-bold text-dark mb-2"><%= item.title %></h3>
+							<div class="text-secondary small">
+								<% String(item.content || "").split(/\r?\n/).forEach((line) => { %>
+									<% if (line.trim()) { %>
+										<p class="mb-2"><%= line %></p>
+									<% } %>
+								<% }) %>
+							</div>
+							<% if (item.policySourceUrl) { %>
+								<div class="mt-3 pt-2 border-top">
+									<a href="<%= item.policySourceUrl %>" class="small fw-semibold text-decoration-none text-success">
+										Read full verified policy page (<%= item.policySourceUrl %>)
+									</a>
+								</div>
+							<% } %>
+						</div>
+					</article>
+				<% }) %>
+			<% } %>
+		</div>
+	</section>
+</div>
+
+<script nonce="<%= cspNonce || '' %>" src="/js/support-page.js?v=<%= assetVersion %>"></script>

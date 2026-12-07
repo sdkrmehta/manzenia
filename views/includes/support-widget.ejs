@@ -1,0 +1,101 @@
+<!-- Isolated Bottom-Right Floating Customer Support Widget -->
+<div id="mzSupportWidgetRoot" class="mz-support-root no-print" data-mz-support-widget>
+	<!-- Circular Launcher Button -->
+	<button
+		type="button"
+		id="mzSupportLauncherBtn"
+		class="mz-support-launcher"
+		aria-label="Open Customer Support Chatbot"
+		aria-expanded="false"
+		aria-controls="mzSupportPanel"
+		title="24/7 Customer Support"
+	>
+		<i class="fa-solid fa-headset" aria-hidden="true"></i>
+		<span class="mz-support-launcher-tooltip" role="tooltip">24/7 Customer Support</span>
+	</button>
+
+	<!-- Expandable Customer Support Chat Panel -->
+	<section
+		id="mzSupportPanel"
+		class="mz-support-panel d-none"
+		role="dialog"
+		aria-label="Manzenia Customer Support Chat"
+	>
+		<header class="mz-support-panel-header">
+			<div>
+				<h2 class="mz-support-header-title">Manzenia Customer Support</h2>
+				<p class="mz-support-header-subtitle">24/7 Automated Help • EN / हिंदी</p>
+			</div>
+			<div class="mz-support-header-controls">
+				<button type="button" class="mz-support-icon-btn active" data-mz-lang="en" aria-pressed="true" title="English">
+					EN
+				</button>
+				<button type="button" class="mz-support-icon-btn" data-mz-lang="hi" aria-pressed="false" title="Hindi">
+					हिंदी
+				</button>
+				<button type="button" id="mzSupportWidgetResetBtn" class="mz-support-icon-btn" aria-label="Restart support conversation" title="Restart conversation">
+					<i class="fa-solid fa-rotate-right" aria-hidden="true"></i>
+				</button>
+				<button type="button" id="mzSupportMinBtn" class="mz-support-icon-btn" aria-label="Minimize support chat" title="Minimize">
+					<i class="fa-solid fa-minus" aria-hidden="true"></i>
+				</button>
+				<button type="button" id="mzSupportCloseBtn" class="mz-support-icon-btn" aria-label="Close support chat" title="Close">
+					<i class="fa-solid fa-xmark" aria-hidden="true"></i>
+				</button>
+			</div>
+		</header>
+
+		<div class="mz-support-panel-body">
+			<div class="mz-support-status-strip">
+				<div class="d-flex align-items-center gap-2">
+					<span id="mzSupportWidgetStatusDot" class="mz-support-status-dot"></span>
+					<span id="mzSupportWidgetStatusText">AI Support Online (24/7 Automated)</span>
+				</div>
+				<a href="/support" class="text-decoration-none fw-semibold text-success">Help Center</a>
+			</div>
+
+			<div id="mzSupportWidgetTicketBanner" class="px-3 py-2 bg-warning-subtle border-bottom small d-none">
+				<div class="d-flex align-items-center justify-content-between gap-2">
+					<span class="text-warning-emphasis fw-semibold">Need administrator review?</span>
+					<a href="/support#ticket-form" class="btn btn-warning btn-sm rounded-pill py-0 px-2 fw-semibold">Create Ticket</a>
+				</div>
+			</div>
+
+			<div id="mzSupportWidgetMessages" class="mz-support-messages" role="log" aria-live="polite"></div>
+
+			<div id="mzSupportWidgetTyping" class="mx-3 mb-2 mz-support-typing d-none">
+				<span class="spinner-border spinner-border-sm text-success" role="status" aria-hidden="true"></span>
+				<span data-mz-typing-label>Preparing support response...</span>
+			</div>
+
+			<div id="mzSupportWidgetError" class="mz-support-error d-none" role="alert">
+				<span id="mzSupportWidgetErrorText"></span>
+				<button type="button" id="mzSupportErrorClose" class="btn-close btn-sm" aria-label="Dismiss error"></button>
+			</div>
+
+			<div id="mzSupportWidgetPrompts" class="mz-support-prompts" aria-label="Suggested support questions"></div>
+		</div>
+
+		<footer class="mz-support-panel-footer">
+			<form id="mzSupportWidgetForm" class="mz-support-form">
+				<textarea
+					id="mzSupportWidgetInput"
+					class="mz-support-input"
+					rows="1"
+					maxlength="1000"
+					placeholder="Ask about bookings, payments, refunds, login..."
+					aria-label="Customer support message input"
+				></textarea>
+				<button type="submit" id="mzSupportWidgetSendBtn" class="mz-support-send-btn" aria-label="Send message" title="Send">
+					<i class="fa-solid fa-paper-plane" aria-hidden="true"></i>
+				</button>
+			</form>
+			<div class="mz-support-footer-links">
+				<span id="mzSupportWidgetCharCount">0 / 1000</span>
+				<a href="/support#ticket-form" class="text-decoration-none fw-semibold text-success">
+					<i class="fa-regular fa-life-ring me-1" aria-hidden="true"></i>Create Support Ticket
+				</a>
+			</div>
+		</footer>
+	</section>
+</div>
