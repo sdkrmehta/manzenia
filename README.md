@@ -369,6 +369,92 @@ mongorestore --uri="mongodb://localhost:27017/manzenia" --drop /backups/<backup_
 
 ---
 
+## AI-Powered Recommendation System
+
+Manzenia integrates a privacy-preserving, explainable AI accommodation discovery suite powered by **Google Gemini (`@google/genai`)** with deterministic rule-based fallback, backed strictly by **MongoDB** as the single source of truth for property names, images, nightly prices, amenities, ratings, and booking availability.
+
+### Architecture Overview
+
+1. **`services/gemini.service.js`** — Backend-only Google Gen AI client using `gemini-3.8-flash` (free-tier default) with strict structured JSON schemas, Joi response validation, bounded timeouts/retries, upstream `429` quota cooldown protection, per-user rate limiting, and pre-outbound PII/credential scrubbing.
+2. **`services/recommendation.service.js`** — Core candidate retrieval, mandatory MongoDB filtering (location/country aliases, budget range, guest/room capacity, strict amenities, active booking conflict exclusion via `Booking`), configurable weighted ranking, transparent verified explanations, and offline rule-based natural-language parser.
+3. **`services/assistant.service.js`** — Stateful multi-turn Conversational Travel Assistant persisted in session (`req.session.aiAssistant`), supporting incremental filter edits, removals, conversation restarts, contextual follow-up questions, inline verified property cards, and *"Find alternatives"* property discovery.
+4. **`services/personalization.service.js`** — Tracks strictly scoped, non-PII accommodation affinity signals (recently viewed stays, searches, saved wishlists, confirmed bookings, and selected preferences) in `User.aiActivity` (`select: false`) and `req.session.aiActivity`. Provides personalized re-ranking, cold-start defaults for new visitors, similar stays (`/listings/:id`), genuine MongoDB popularity metrics (with short-TTL public caching), and explicit activity wipe controls (`DELETE /api/v1/ai/activity`).
+
+### AI Web Routes & REST API v1 Endpoints
+
+| Method | Endpoint | Access / Protection | Description |
+| :--- | :--- | :--- | :--- |
+| `GET` | `/recommendations` | Public SSR | Structured AI Recommendation Form & personalized/popular discovery sections |
+| `GET` | `/assistant` | Public SSR | Conversational AI Travel Assistant UI with multi-turn session history |
+| `GET` | `/api/v1/ai/status` | Public | Sanitized AI readiness & model metadata (never returns API keys) |
+| `POST` | `/api/v1/ai/recommendations` | `aiLimiter` + CSRF + Joi | Structured + natural-language recommendations verified from MongoDB |
+| `GET` | `/api/v1/ai/assistant` | Session | Retrieve active conversational assistant history & interpreted criteria |
+| `POST` | `/api/v1/ai/assistant/message` | `aiLimiter` + CSRF + Joi | Submit conversational message or find alternatives to a listing |
+| `POST` | `/api/v1/ai/assistant/reset` | CSRF | Restart conversation and clear prior chat criteria |
+| `GET` | `/api/v1/ai/personalized` | `no-store` + Auth Guard | Caller-scoped personalized picks (cold-start safe) |
+| `GET` | `/api/v1/ai/popular` | Public | Genuine popularity ranking (views, ratings, confirmed bookings) |
+| `GET` | `/api/v1/ai/listings/:id/similar` | Public | Similar verified stays by location, style, amenities, and price |
+| `GET` | `/api/v1/ai/activity/recently-viewed` | `no-store` + Auth Guard | Caller's recently viewed properties |
+| `POST` | `/api/v1/ai/activity/wishlist` | CSRF + Joi + Auth Guard | Sync wishlist add/remove signal for caller |
+| `DELETE` | `/api/v1/ai/activity` | CSRF + Auth Guard | Clear caller browsing, wishlist, search, and preference history |
+
+### Google Gemini API & Environment Variables
+
+Configure AI behavior exclusively via server environment variables (see `.env.example`):
+
+```dotenv
+GEMINI_API_KEY=                   # Google AI Studio free-tier API key (keep secret on backend only)
+GEMINI_MODEL=gemini-3.8-flash     # Active free-tier Gemini model
+AI_RECOMMENDATIONS_ENABLED=true   # Set "false" to force deterministic rule-based mode
+AI_MAX_REQUESTS_PER_USER=20       # Per-user / session limit inside AI_RATE_LIMIT_WINDOW_MS
+AI_RATE_LIMIT_WINDOW_MS=900000    # 15 minutes
+AI_REQUEST_TIMEOUT_MS=10000       # Upstream timeout (ms) before automatic fallback
+AI_RETRY_ATTEMPTS=2               # Bounded retries on transient 5xx failures
+AI_RETRY_BASE_DELAY_MS=300        # Initial exponential backoff delay (ms)
+AI_QUOTA_COOLDOWN_MS=60000        # Cooldown window (ms) after upstream HTTP 429
+```
+
+### MongoDB Requirements & Indexing
+
+- **MongoDB Version:** MongoDB 6.0+ or MongoDB Atlas M0+ cluster supporting compound indexes, `2dsphere` geospatial queries, and text search (`ListingTextIndex`).
+- **Recommendation Index:** `Listing` includes `{ status: 1, avgRating: -1, views: -1 }` alongside `{ status: 1, price: 1 }` and `Booking` `{ listing: 1, checkIn: 1, checkOut: 1, status: 1 }` so availability filtering and ranked retrieval execute via `IXSCAN` without full collection scans.
+- Always run `syncAllIndexes()` (or allow startup index creation) when deploying new schemas.
+
+### Render Deployment Instructions
+
+1. **Create Web Service on Render:** Connect the GitHub repository (`v2` branch), select **Node**, set **Build Command** to `npm install`, and **Start Command** to `npm start`.
+2. **Configure Production Environment Variables in Render Dashboard (never commit secrets):**
+   - `NODE_ENV=production`
+   - `DB_URL` / `ATLASDB_URL` (MongoDB Atlas SRV connection string; `MONGO_REQUIRE_TLS=true`)
+   - `SESSION_SECRET` (64+ char random hex)
+   - `TRUST_PROXY=1`, `COOKIE_SECURE=true`, `APP_BASE_URL=https://<your-service>.onrender.com`, `CORS_ORIGIN=https://<your-service>.onrender.com`
+   - `RATE_LIMIT_STORE=mongo` (or `redis` if `REDIS_URL` is configured)
+   - `GEMINI_API_KEY` (from Google AI Studio), `GEMINI_MODEL=gemini-3.8-flash`, `AI_RECOMMENDATIONS_ENABLED=true`
+   - Existing `RAZORPAY_*`, `RESEND_*`, `CLOUD_*`, and `OTP_HASH_SECRET` secrets
+3. **Health Check Path:** Set Render's Health Check Path to `/ready` (returns HTTP `200` once MongoDB is connected).
+
+### AI Test Commands
+
+```bash
+npm run test:ai:phase2   # Gemini SDK, timeouts, retries, quota cooldown & secret redaction
+npm run test:ai:phase3   # Core recommendation engine, ranking & rule-based fallback
+npm run test:ai:phase4   # Structured AI form (/recommendations & POST API)
+npm run test:ai:phase5   # Conversational travel assistant (/assistant & multi-turn API)
+npm run test:ai:phase6   # Personalization, similar stays, popularity & privacy isolation
+npm run test:ai:phase7   # Final integration, security/prompt-injection & performance audit
+```
+
+### Troubleshooting AI Recommendations
+
+| Symptom | Cause & Resolution |
+| :--- | :--- |
+| Recommendations show **"Rule-Based Match"** instead of Gemini AI | Either `GEMINI_API_KEY` is unset/placeholder, `AI_RECOMMENDATIONS_ENABLED=false`, or an upstream `429` cooldown is active. Verify key in Render/host env and inspect `/api/v1/ai/status`. |
+| Upstream HTTP `429` or `504` from Gemini | Free-tier rate limits or network latency triggered cooldown/timeout; rule-based fallback automatically keeps `/recommendations` and `/assistant` operational. Adjust `AI_REQUEST_TIMEOUT_MS` or wait for `AI_QUOTA_COOLDOWN_MS`. |
+| HTTP `403 Forbidden` on `/api/v1/ai/*` POST/DELETE | Missing/stale session CSRF token or cross-user `userId` parameter tampering. Ensure browser session was initialized via GET page load and `X-CSRF-Token` matches `<meta name="csrf-token">`. |
+| HTTP `429 Too Many Requests` from `aiLimiter` | Visitor exceeded `AI_MAX_REQUESTS_PER_USER` inside `AI_RATE_LIMIT_WINDOW_MS`. Wait for window reset or tune limits in backend env. |
+
+---
+
 ## License & Acknowledgments
 
 This project is licensed under the **ISC License**.

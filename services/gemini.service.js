@@ -401,6 +401,17 @@ function redactSensitive(value) {
 		.replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi, "[REDACTED_EMAIL]");
 }
 
+/**
+ * Scrub accidental PII (emails, phone numbers) and credentials from natural-language text
+ * before sending it to the Gemini API while preserving dates (YYYY-MM-DD) and budgets.
+ */
+function sanitizePromptText(value) {
+	return redactSensitive(value).replace(
+		/(?:\+\d{1,3}[-.\s]+)?(?:\(\d{3}\)[-.\s]?\d{3}[-.\s]?\d{4}\b|\b\d{3}[-.\s]\d{3,4}[-.\s]\d{4}\b|\b\d{5}[-.\s]\d{5}\b|\b\d{10,13}\b)/g,
+		"[REDACTED_PHONE]",
+	);
+}
+
 function safeLog(level, event, meta = {}) {
 	if (env.isTest && level === "info") return;
 	const fields = Object.entries(meta)
@@ -1037,7 +1048,7 @@ class GeminiService {
 					.slice(-6)
 					.map((turn) => ({
 						role: turn && turn.role === "assistant" ? "assistant" : "user",
-						text: String(turn && turn.text ? turn.text : "").slice(0, 400),
+						text: sanitizePromptText(String(turn && turn.text ? turn.text : "")).slice(0, 400),
 					}))
 					.filter((t) => t.text)
 			: [];
@@ -1060,7 +1071,7 @@ class GeminiService {
 		if (safeHistory.length > 0) {
 			promptParts.push(`Recent conversation: ${JSON.stringify(safeHistory)}`);
 		}
-		promptParts.push(`Latest user request: ${userText.trim().slice(0, 1200)}`);
+		promptParts.push(`Latest user request: ${sanitizePromptText(userText.trim()).slice(0, 1200)}`);
 
 		const result = await this.generateStructuredJson({
 			prompt: promptParts.join("\n\n"),
@@ -1145,7 +1156,7 @@ class GeminiService {
 					.slice(-6)
 					.map((turn) => ({
 						role: turn && turn.role === "assistant" ? "assistant" : "user",
-						text: String(turn && turn.text ? turn.text : "").slice(0, 350),
+						text: sanitizePromptText(String(turn && turn.text ? turn.text : "")).slice(0, 350),
 					}))
 					.filter((t) => t.text)
 			: [];
@@ -1189,7 +1200,7 @@ class GeminiService {
 		if (safeHistory.length > 0) {
 			promptParts.push(`Recent messages: ${JSON.stringify(safeHistory)}`);
 		}
-		promptParts.push(`User message: ${userMessage.trim().slice(0, 1200)}`);
+		promptParts.push(`User message: ${sanitizePromptText(userMessage.trim()).slice(0, 1200)}`);
 
 		return this.generateStructuredJson({
 			prompt: promptParts.join("\n\n"),

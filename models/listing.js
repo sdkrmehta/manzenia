@@ -188,6 +188,7 @@ listingSchema.index({ propertyType: 1 });
 listingSchema.index({ status: 1 });
 listingSchema.index({ status: 1, category: 1, price: 1 });
 listingSchema.index({ status: 1, price: 1 });
+listingSchema.index({ status: 1, avgRating: -1, views: -1 });
 listingSchema.index({ guests: 1 });
 listingSchema.index({ views: -1 });
 listingSchema.index({ createdAt: -1 });

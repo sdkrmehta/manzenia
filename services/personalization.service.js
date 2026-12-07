@@ -8,6 +8,8 @@ const AppError = require("../utils/AppError");
 const MAX_RECENT_VIEWS = 12;
 const MAX_SAVED_WISHLIST = 24;
 const MAX_SEARCH_HISTORY = 10;
+const POPULAR_CACHE_TTL_MS = 5000;
+const popularCache = new Map();
 
 function toValidObjectIdStr(id) {
 	if (!id) return null;
@@ -121,6 +123,7 @@ class PersonalizationService {
 				$set: { "aiActivity.recentlyViewed": updated },
 			});
 		}
+		this.invalidatePopularCache();
 	}
 
 	/**
@@ -921,13 +924,29 @@ class PersonalizationService {
 		};
 	}
 
+	static invalidatePopularCache() {
+		popularCache.clear();
+	}
+
 	/**
 	 * Recommend popular Manzenia properties using genuine persisted signals only:
 	 * real view counts, Bayesian-weighted ratings, real review counts, and real Booking counts.
 	 * Never invents or simulates booking statistics.
 	 */
-	static async getPopularListings({ limit = 6, category = null } = {}) {
+	static async getPopularListings({ limit = 6, category = null, skipCache = false } = {}) {
 		if (mongoose.connection.readyState !== 1) return [];
+
+		const safeLimit = Math.min(12, Math.max(1, limit));
+		const dbKey = mongoose.connection.name || "default";
+		const catKey = category && typeof category === "string" && category !== "All" ? category : "all";
+		const cacheKey = `${dbKey}:${catKey}:${safeLimit}`;
+		const now = Date.now();
+		if (!skipCache) {
+			const hit = popularCache.get(cacheKey);
+			if (hit && hit.expiresAt > now) {
+				return hit.items.map((item) => ({ ...item }));
+			}
+		}
 
 		const query = { status: "published" };
 		if (category && typeof category === "string" && category !== "All") {
@@ -1028,7 +1047,17 @@ class PersonalizationService {
 			return b.listing.views - a.listing.views;
 		});
 
-		return scored.slice(0, Math.min(12, Math.max(1, limit)));
+		const sliced = scored.slice(0, safeLimit);
+		if (!skipCache) {
+			if (popularCache.size > 100) {
+				popularCache.clear();
+			}
+			popularCache.set(cacheKey, {
+				expiresAt: Date.now() + POPULAR_CACHE_TTL_MS,
+				items: sliced,
+			});
+		}
+		return sliced;
 	}
 }
 
