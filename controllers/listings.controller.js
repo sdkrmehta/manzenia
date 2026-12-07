@@ -1,4 +1,5 @@
 const ListingService = require("../services/listing.service");
+const PersonalizationService = require("../services/personalization.service");
 const ApiResponse = require("../utils/apiResponse");
 const {
 	MIN_LISTING_IMAGES,
@@ -27,6 +28,9 @@ module.exports.index = async (req, res) => {
 	};
 
 	const result = await ListingService.findListings(criteria);
+
+	// Phase 6: Non-blocking search history recording scoped strictly to caller session/account
+	PersonalizationService.recordSearchEvent(req, result.filters || criteria).catch(() => {});
 
 	const buildUrl = (overrides = {}) => {
 		const params = new URLSearchParams();
@@ -74,7 +78,18 @@ module.exports.showListing = async (req, res) => {
 			incrementView: true,
 			viewer: req.user || null,
 		});
-		res.render("listings/show.ejs", { listing });
+
+		// Phase 6: Record recently viewed stay for current visitor & load verified similar stays
+		await PersonalizationService.recordListingView(req, listing).catch(() => {});
+		let similarListings = [];
+		try {
+			const similarResult = await PersonalizationService.getSimilarListings(listing._id, {
+				limit: 3,
+			});
+			similarListings = similarResult.similarListings || [];
+		} catch {}
+
+		res.render("listings/show.ejs", { listing, similarListings });
 	} catch (err) {
 		req.flash("error", err.message || "Listing not found!");
 		return res.redirect("/listings");

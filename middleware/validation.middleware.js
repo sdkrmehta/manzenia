@@ -18,6 +18,7 @@ const {
 	recommendationRequestSchema,
 	preprocessRecommendationInput,
 	chatMessageSchema,
+	wishlistToggleSchema,
 } = require("../validators");
 const ExpressError = require("../utils/ExpressError");
 const { cleanupRequestUploads } = require("../config/storage");
@@ -282,6 +283,24 @@ module.exports.validateAiChatMessage = (req, res, next) => {
 		const err = new ExpressError(400, errMsg);
 		err.errors = error.details.map((el) => ({
 			field: el.path.join(".") || "message",
+			message: el.message,
+		}));
+		throw err;
+	}
+	req.body = value;
+	next();
+};
+
+module.exports.validateAiWishlist = (req, res, next) => {
+	const { error, value } = wishlistToggleSchema.validate(req.body || {}, {
+		abortEarly: false,
+		stripUnknown: true,
+	});
+	if (error) {
+		const errMsg = error.details.map((el) => el.message).join(", ");
+		const err = new ExpressError(400, errMsg);
+		err.errors = error.details.map((el) => ({
+			field: el.path.join(".") || "listingId",
 			message: el.message,
 		}));
 		throw err;

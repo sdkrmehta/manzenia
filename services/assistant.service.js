@@ -778,7 +778,14 @@ class AssistantService {
 	 */
 	static async handleMessage(
 		sessionState,
-		{ message = "", referenceListingId = null, userKey = null, useGemini = true, limit = 4 } = {},
+		{
+			message = "",
+			referenceListingId = null,
+			userKey = null,
+			useGemini = true,
+			limit = 4,
+			personalizationScorer = null,
+		} = {},
 	) {
 		const conversation = ensureConversation(sessionState);
 		const trimmedMsg = typeof message === "string" ? message.trim() : "";
@@ -1018,6 +1025,7 @@ class AssistantService {
 				{
 					useGemini: false,
 					excludeListingIds,
+					...(typeof personalizationScorer === "function" ? { personalizationScorer } : {}),
 				},
 			);
 			recResult.engineMeta = {

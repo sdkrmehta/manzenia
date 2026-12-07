@@ -60,8 +60,9 @@ function toggleWishlist(event, listingId) {
 
 	let wishlist = getWishlist();
 	const index = wishlist.indexOf(listingId);
+	const isAdding = index === -1;
 
-	if (index === -1) {
+	if (isAdding) {
 		wishlist.push(listingId);
 	} else {
 		wishlist.splice(index, 1);
@@ -69,6 +70,25 @@ function toggleWishlist(event, listingId) {
 
 	saveWishlist(wishlist);
 	syncWishlistIcons();
+
+	// Phase 6: Non-blocking backend personalization wishlist signal sync
+	if (typeof listingId === "string" && /^[a-fA-F0-9]{24}$/.test(listingId)) {
+		try {
+			fetch("/api/v1/ai/activity/wishlist", {
+				method: "POST",
+				credentials: "same-origin",
+				headers: {
+					"Content-Type": "application/json",
+					Accept: "application/json",
+					"X-CSRF-Token": getCsrfToken(),
+				},
+				body: JSON.stringify({
+					listingId,
+					action: isAdding ? "add" : "remove",
+				}),
+			}).catch(() => {});
+		} catch {}
+	}
 }
 
 function syncWishlistIcons() {

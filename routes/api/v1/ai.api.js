@@ -5,6 +5,7 @@ const aiController = require("../../../controllers/ai.controller");
 const {
 	validateAiRecommendation,
 	validateAiChatMessage,
+	validateAiWishlist,
 } = require("../../../middleware/validation.middleware");
 const { aiLimiter } = require("../../../config/security");
 
@@ -47,5 +48,19 @@ router.post(
  * Clears conversational criteria & message history in session.
  */
 router.post("/assistant/reset", wrapAsync(aiController.postAssistantReset));
+
+/**
+ * Phase 6: Personalization, Similar Stays, Popularity, and Activity Controls
+ */
+router.get("/personalized", wrapAsync(aiController.getPersonalizedRecommendations));
+router.get("/popular", wrapAsync(aiController.getPopularListings));
+router.get("/listings/:id/similar", wrapAsync(aiController.getSimilarListings));
+router.get("/activity/recently-viewed", wrapAsync(aiController.getRecentlyViewed));
+router.post(
+	"/activity/wishlist",
+	validateAiWishlist,
+	wrapAsync(aiController.postWishlistActivity),
+);
+router.delete("/activity", wrapAsync(aiController.deleteActivityHistory));
 
 module.exports = router;

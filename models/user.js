@@ -134,6 +134,58 @@ const userSchema = new Schema(
 			type: Number,
 			default: 1,
 		},
+		// Non-breaking Phase 6 activity tracking (strictly opt-in select: false, non-sensitive accommodation affinity only)
+		aiActivity: {
+			type: new Schema(
+				{
+					recentlyViewed: {
+						type: [
+							{
+								listing: { type: Schema.Types.ObjectId, ref: "Listing" },
+								viewedAt: { type: Date, default: Date.now },
+							},
+						],
+						default: [],
+					},
+					savedListings: {
+						type: [{ type: Schema.Types.ObjectId, ref: "Listing" }],
+						default: [],
+					},
+					searchHistory: {
+						type: [
+							{
+								destination: { type: String, trim: true, default: "" },
+								category: { type: String, trim: true, default: "" },
+								propertyType: { type: String, trim: true, default: "" },
+								minBudget: { type: Number, default: null },
+								maxBudget: { type: Number, default: null },
+								amenities: { type: [String], default: [] },
+								travelPurpose: { type: String, trim: true, default: "" },
+								searchedAt: { type: Date, default: Date.now },
+							},
+						],
+						default: [],
+					},
+					savedPreferences: {
+						destination: { type: String, trim: true, default: "" },
+						propertyTypes: { type: [String], default: [] },
+						amenities: { type: [String], default: [] },
+						travelPurpose: { type: String, trim: true, default: "" },
+						minBudget: { type: Number, default: null },
+						maxBudget: { type: Number, default: null },
+						updatedAt: { type: Date, default: null },
+					},
+				},
+				{ _id: false },
+			),
+			select: false,
+			default: () => ({
+				recentlyViewed: [],
+				savedListings: [],
+				searchHistory: [],
+				savedPreferences: {},
+			}),
+		},
 	},
 	{ timestamps: true },
 );
@@ -154,6 +206,7 @@ function stripSensitiveFields(_doc, ret) {
 	delete ret.passwordKeylen;
 	delete ret.passwordDigest;
 	delete ret.sessionVersion;
+	delete ret.aiActivity;
 	delete ret.__v;
 	return ret;
 }

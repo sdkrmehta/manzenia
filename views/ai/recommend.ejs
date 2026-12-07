@@ -682,6 +682,129 @@
 				<% } %>
 			</ul>
 		</nav>
+
+		<!-- Phase 6: Personalized Recommendations, Recently Viewed & Popular Verified Stays -->
+		<% if (typeof personalizedData !== "undefined" && personalizedData && Array.isArray(personalizedData.recommendations) && personalizedData.recommendations.length > 0) { %>
+			<section class="mt-4 pt-3 border-top" id="aiPersonalizedSection">
+				<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+					<div>
+						<h3 class="h5 fw-bold mb-0" style="color: var(--navy-900);">
+							<i class="fa-solid fa-user-check text-primary me-2"></i>
+							<%= personalizedData.personalized ? 'Recommended Based on Your Activity' : 'Curated Top Picks for New Visitors' %>
+						</h3>
+						<p class="small text-muted mb-0">
+							<%= personalizedData.personalized
+								? 'Ranked using your recent views, saved wishlist, past bookings, and search preferences (strictly private to you).'
+								: 'Genuine top-rated and popular Manzenia stays while we learn your travel style.' %>
+						</p>
+					</div>
+					<% if (personalizedData.personalized) { %>
+						<button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-3" id="aiClearActivityBtn">
+							<i class="fa-solid fa-eraser me-1"></i>Clear Activity
+						</button>
+					<% } %>
+				</div>
+				<div class="alert alert-success py-2 px-3 small rounded-3 d-none" id="aiClearActivityStatus"></div>
+				<div class="row row-cols-1 row-cols-md-2 g-3">
+					<% for (let prec of personalizedData.recommendations.slice(0, 4)) { %>
+						<% const pl = prec.listing; %>
+						<div class="col">
+							<div class="card h-100 listing-card shadow-sm position-relative property-card-enhanced" data-listing-id="<%= pl._id %>">
+								<button
+									type="button"
+									class="wishlist-btn"
+									data-listing-id="<%= pl._id %>"
+									aria-label="Save to wishlist"
+									data-wishlist-toggle="<%= pl._id %>"
+									title="Save to Wishlist"
+								>
+									<i class="fa-regular fa-heart"></i>
+								</button>
+								<a href="/listings/<%= pl._id %>" class="listing-link d-flex flex-column h-100">
+									<div class="card-img-wrapper position-relative overflow-hidden" style="height: 150px;">
+										<img
+											src="<%= pl.image && pl.image.url ? pl.image.url : '/images/listing-placeholder.jpg' %>"
+											class="card-img-top property-thumb-img h-100"
+											alt="<%= pl.title %>"
+											loading="lazy"
+											data-fallback-src="/images/listing-placeholder.jpg"
+										/>
+										<span class="position-absolute top-0 start-0 m-2 ai-match-score-badge shadow-sm" style="z-index: 2;">
+											<%= prec.matchScore %>% Match
+										</span>
+									</div>
+									<div class="card-body p-3 d-flex flex-column flex-grow-1">
+										<h4 class="h6 fw-bold text-truncate mb-1" style="color: var(--ink-900);"><%= pl.title %></h4>
+										<p class="small text-muted text-truncate mb-1">
+											<i class="fa-solid fa-location-dot text-danger me-1"></i><%= pl.location %><%= pl.country ? ', ' + pl.country : '' %>
+										</p>
+										<p class="small text-muted mb-2 ai-explanation-text"><%= prec.explanation %></p>
+										<div class="mt-auto pt-2 border-top d-flex justify-content-between align-items-center">
+											<span class="fw-bold small" style="color: var(--navy-900);">&#x20B9;<%= (pl.price || 0).toLocaleString("en-IN") %>/night</span>
+											<span class="small fw-semibold text-primary">View Stay &rarr;</span>
+										</div>
+									</div>
+								</a>
+							</div>
+						</div>
+					<% } %>
+				</div>
+			</section>
+		<% } %>
+
+		<% if (typeof recentlyViewedListings !== "undefined" && Array.isArray(recentlyViewedListings) && recentlyViewedListings.length > 0) { %>
+			<section class="mt-4 pt-3 border-top" id="aiRecentlyViewedSection">
+				<h3 class="h5 fw-bold mb-1" style="color: var(--navy-900);">
+					<i class="fa-regular fa-clock text-primary me-2"></i>Recently Viewed Stays
+				</h3>
+				<p class="small text-muted mb-3">Quickly pick up where you left off across Manzenia.</p>
+				<div class="row row-cols-1 row-cols-sm-2 g-3">
+					<% for (let rvl of recentlyViewedListings.slice(0, 4)) { %>
+						<div class="col">
+							<a href="/listings/<%= rvl._id %>" class="card border-0 shadow-sm rounded-4 p-2 text-decoration-none text-dark d-flex flex-row align-items-center gap-3">
+								<img
+									src="<%= rvl.image && rvl.image.url ? rvl.image.url : '/images/listing-placeholder.jpg' %>"
+									alt="<%= rvl.title %>"
+									class="rounded-3 flex-shrink-0"
+									style="width: 72px; height: 64px; object-fit: cover;"
+									data-fallback-src="/images/listing-placeholder.jpg"
+								/>
+								<div class="min-w-0 flex-grow-1">
+									<div class="fw-semibold small text-truncate"><%= rvl.title %></div>
+									<div class="text-muted text-truncate" style="font-size: 0.76rem;"><%= rvl.location %></div>
+									<div class="fw-bold small text-primary mt-1">&#x20B9;<%= (rvl.price || 0).toLocaleString("en-IN") %>/night</div>
+								</div>
+							</a>
+						</div>
+					<% } %>
+				</div>
+			</section>
+		<% } %>
+
+		<% if (typeof popularListings !== "undefined" && Array.isArray(popularListings) && popularListings.length > 0) { %>
+			<section class="mt-4 pt-3 border-top" id="aiPopularSection">
+				<h3 class="h5 fw-bold mb-1" style="color: var(--navy-900);">
+					<i class="fa-solid fa-fire text-warning me-2"></i>Popular Verified Stays
+				</h3>
+				<p class="small text-muted mb-3">Ranked strictly using genuine guest views, verified reviews, and confirmed bookings.</p>
+				<div class="row row-cols-1 row-cols-md-2 g-3">
+					<% for (let pop of popularListings.slice(0, 4)) { %>
+						<% const popL = pop.listing; %>
+						<div class="col">
+							<a href="/listings/<%= popL._id %>" class="card border-0 shadow-sm rounded-4 p-3 text-decoration-none text-dark d-flex flex-column h-100">
+								<div class="d-flex align-items-center justify-content-between gap-2 mb-1">
+									<span class="fw-bold text-truncate"><%= popL.title %></span>
+									<span class="badge rounded-pill bg-warning-subtle text-dark flex-shrink-0"><%= pop.matchScore %>% Score</span>
+								</div>
+								<div class="small text-muted mb-2"><%= popL.location %><%= popL.country ? ', ' + popL.country : '' %></div>
+								<div class="small text-muted mb-2 ai-explanation-text"><%= pop.explanation %></div>
+								<div class="mt-auto fw-bold small text-primary">&#x20B9;<%= (popL.price || 0).toLocaleString("en-IN") %>/night</div>
+							</a>
+						</div>
+					<% } %>
+				</div>
+			</section>
+		<% } %>
 	</div>
 </div>
 

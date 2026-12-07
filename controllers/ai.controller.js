@@ -1,6 +1,7 @@
 const GeminiService = require("../services/gemini.service");
 const RecommendationService = require("../services/recommendation.service");
 const AssistantService = require("../services/assistant.service");
+const PersonalizationService = require("../services/personalization.service");
 const ApiResponse = require("../utils/apiResponse");
 const {
 	recommendationRequestSchema,
@@ -103,10 +104,16 @@ module.exports.renderRecommendPage = async (req, res) => {
 			}));
 		} else {
 			try {
+				const profile = await PersonalizationService.buildPreferenceProfile(req).catch(() => null);
+				const personalizationScorer = profile
+					? PersonalizationService.createPersonalizationScorer(profile)
+					: null;
 				initialResult = await RecommendationService.recommend(value, {
 					userKey: deriveUserKey(req),
 					useGemini: true,
+					personalizationScorer,
 				});
+				await PersonalizationService.recordSelectedPreferences(req, initialResult.criteria).catch(() => {});
 			} catch (err) {
 				initialError =
 					err && err.statusCode && err.statusCode < 500
@@ -115,6 +122,17 @@ module.exports.renderRecommendPage = async (req, res) => {
 			}
 		}
 	}
+
+	let personalizedData = null;
+	let recentlyViewedListings = [];
+	let popularListings = [];
+	try {
+		[personalizedData, recentlyViewedListings, popularListings] = await Promise.all([
+			PersonalizationService.getPersonalizedRecommendations(req, {}, { limit: 4 }),
+			PersonalizationService.getRecentlyViewedListings(req, { limit: 4 }),
+			PersonalizationService.getPopularListings({ limit: 4 }),
+		]);
+	} catch {}
 
 	const todayUtc = new Date();
 	const minCheckInDate = formatIsoDate(todayUtc);
@@ -132,6 +150,9 @@ module.exports.renderRecommendPage = async (req, res) => {
 		initialError,
 		initialFieldErrors,
 		minCheckInDate,
+		personalizedData,
+		recentlyViewedListings,
+		popularListings,
 	});
 };
 
@@ -150,10 +171,38 @@ module.exports.getAiStatus = async (req, res) => {
  * ranked real Manzenia listings with explainable reasons and fallback support.
  */
 module.exports.postRecommendations = async (req, res) => {
+	const profile = await PersonalizationService.buildPreferenceProfile(req).catch(() => null);
+	const personalizationScorer = profile
+		? PersonalizationService.createPersonalizationScorer(profile)
+		: null;
+
 	const result = await RecommendationService.recommend(req.body, {
 		userKey: deriveUserKey(req),
 		useGemini: true,
+		personalizationScorer,
 	});
+
+	await Promise.all([
+		PersonalizationService.recordSelectedPreferences(req, result.criteria).catch(() => {}),
+		PersonalizationService.recordSearchEvent(req, result.criteria).catch(() => {}),
+	]);
+
+	if (profile && profile.hasHistory && Array.isArray(result.recommendations)) {
+		result.recommendations = result.recommendations.map((rec) => {
+			const personalReasons = PersonalizationService.explainPersonalizationMatch(
+				rec.listing,
+				profile,
+			);
+			return {
+				...rec,
+				personalizationReasons: personalReasons,
+				matchedCriteria: Array.from(
+					new Set([...(rec.matchedCriteria || []), ...personalReasons]),
+				),
+			};
+		});
+	}
+
 	return ApiResponse.success(
 		res,
 		result,
@@ -249,13 +298,23 @@ module.exports.postAssistantMessage = async (req, res) => {
 	}
 
 	const currentConversation = AssistantService.ensureConversation(req.session.aiAssistant);
+	const profile = await PersonalizationService.buildPreferenceProfile(req).catch(() => null);
+	const personalizationScorer = profile
+		? PersonalizationService.createPersonalizationScorer(profile)
+		: null;
+
 	const result = await AssistantService.handleMessage(currentConversation, {
 		message,
 		referenceListingId,
 		userKey: deriveUserKey(req),
 		useGemini: true,
 		limit,
+		personalizationScorer,
 	});
+
+	if (result.criteria) {
+		await PersonalizationService.recordSelectedPreferences(req, result.criteria).catch(() => {});
+	}
 
 	req.session.aiAssistant = result.sessionState || currentConversation;
 
@@ -299,4 +358,106 @@ module.exports.postAssistantReset = async (req, res) => {
 		},
 		"Conversation restarted successfully",
 	);
+};
+
+/**
+ * GET /api/v1/ai/personalized
+ * Returns personalized "Recommended for You", recently viewed stays, and genuine popular stays
+ * strictly scoped to the caller's session/account (or cold-start popular stays for new visitors).
+ */
+module.exports.getPersonalizedRecommendations = async (req, res) => {
+	PersonalizationService.assertCallerAuthorization(req);
+	const limit = Math.min(12, Math.max(1, parseInt(req.query.limit, 10) || 6));
+
+	const [personalizedData, recentlyViewed, popular] = await Promise.all([
+		PersonalizationService.getPersonalizedRecommendations(req, req.query, { limit }),
+		PersonalizationService.getRecentlyViewedListings(req, { limit: Math.min(8, limit) }),
+		PersonalizationService.getPopularListings({ limit: Math.min(8, limit) }),
+	]);
+
+	res.set("Cache-Control", "private, no-store");
+	return ApiResponse.success(
+		res,
+		{
+			...personalizedData,
+			recentlyViewed,
+			popular,
+		},
+		"Personalized recommendations retrieved",
+	);
+};
+
+/**
+ * GET /api/v1/ai/popular
+ * Genuine popularity recommendations using persisted views, ratings, reviews, and real bookings.
+ */
+module.exports.getPopularListings = async (req, res) => {
+	const limit = Math.min(12, Math.max(1, parseInt(req.query.limit, 10) || 6));
+	const category = typeof req.query.category === "string" ? req.query.category.trim() : null;
+	const popular = await PersonalizationService.getPopularListings({ limit, category });
+	return ApiResponse.success(
+		res,
+		{
+			popular,
+			count: popular.length,
+			sourceOfTruth: "mongodb",
+		},
+		"Popular stays retrieved",
+	);
+};
+
+/**
+ * GET /api/v1/ai/listings/:id/similar
+ * Recommends similar verified properties grounded in location, category, type, amenities, and price.
+ */
+module.exports.getSimilarListings = async (req, res) => {
+	const limit = Math.min(12, Math.max(1, parseInt(req.query.limit, 10) || 4));
+	const data = await PersonalizationService.getSimilarListings(req.params.id, { limit });
+	return ApiResponse.success(
+		res,
+		data,
+		"Similar properties retrieved",
+	);
+};
+
+/**
+ * GET /api/v1/ai/activity/recently-viewed
+ * Returns the caller's own recently viewed properties strictly isolated by user/session.
+ */
+module.exports.getRecentlyViewed = async (req, res) => {
+	PersonalizationService.assertCallerAuthorization(req);
+	const limit = Math.min(12, Math.max(1, parseInt(req.query.limit, 10) || 6));
+	const listings = await PersonalizationService.getRecentlyViewedListings(req, { limit });
+	res.set("Cache-Control", "private, no-store");
+	return ApiResponse.success(
+		res,
+		{
+			recentlyViewed: listings,
+			count: listings.length,
+		},
+		"Recently viewed properties retrieved",
+	);
+};
+
+/**
+ * POST /api/v1/ai/activity/wishlist
+ * Persists wishlist toggle/add/remove onto caller's account/session for personalization.
+ */
+module.exports.postWishlistActivity = async (req, res) => {
+	PersonalizationService.assertCallerAuthorization(req);
+	const result = await PersonalizationService.toggleWishlistListing(
+		req,
+		req.body.listingId,
+		req.body.action,
+	);
+	return ApiResponse.success(res, result, "Wishlist activity updated");
+};
+
+/**
+ * DELETE /api/v1/ai/activity
+ * Privacy control allowing visitors to clear their tracked browsing, search, and preference history.
+ */
+module.exports.deleteActivityHistory = async (req, res) => {
+	const result = await PersonalizationService.clearUserActivity(req);
+	return ApiResponse.success(res, result, "Personalization activity history cleared");
 };

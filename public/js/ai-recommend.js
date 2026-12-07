@@ -794,5 +794,38 @@
 		if (resultsGrid) {
 			attachDynamicImageFallbacks(resultsGrid);
 		}
+
+		// Phase 6: Clear browsing/search/preference activity history privacy button
+		const clearActivityBtn = document.getElementById("aiClearActivityBtn");
+		const clearActivityStatus = document.getElementById("aiClearActivityStatus");
+		if (clearActivityBtn) {
+			clearActivityBtn.addEventListener("click", async () => {
+				clearActivityBtn.disabled = true;
+				try {
+					const res = await fetch("/api/v1/ai/activity", {
+						method: "DELETE",
+						credentials: "same-origin",
+						headers: {
+							Accept: "application/json",
+							"X-CSRF-Token": readCsrfToken(),
+						},
+					});
+					if (res.ok) {
+						const recentSection = document.getElementById("aiRecentlyViewedSection");
+						const personalizedSection = document.getElementById("aiPersonalizedSection");
+						if (recentSection) recentSection.classList.add("d-none");
+						if (personalizedSection) personalizedSection.classList.add("d-none");
+						if (clearActivityStatus) {
+							clearActivityStatus.textContent = "Your browsing & preference history was cleared.";
+							clearActivityStatus.classList.remove("d-none");
+						}
+					}
+				} catch {
+					// silent fail-safe
+				} finally {
+					clearActivityBtn.disabled = false;
+				}
+			});
+		}
 	});
 })();

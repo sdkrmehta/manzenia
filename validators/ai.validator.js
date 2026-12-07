@@ -301,8 +301,27 @@ const chatMessageSchema = Joi.object({
 	};
 });
 
+const wishlistToggleSchema = Joi.object({
+	listingId: Joi.string()
+		.trim()
+		.pattern(/^[a-fA-F0-9]{24}$/)
+		.required()
+		.messages({
+			"string.pattern.base": "Invalid listing ID format",
+			"any.required": "Listing ID is required",
+		}),
+	action: Joi.string()
+		.trim()
+		.lowercase()
+		.valid("toggle", "add", "remove")
+		.default("toggle"),
+	userId: Joi.any().optional(),
+	targetUserId: Joi.any().optional(),
+});
+
 module.exports = {
 	recommendationRequestSchema,
 	preprocessRecommendationInput,
 	chatMessageSchema,
+	wishlistToggleSchema,
 };
