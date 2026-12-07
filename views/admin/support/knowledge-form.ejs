@@ -1,0 +1,177 @@
+<% layout("/layouts/boilerplate") %>
+<%
+	const isEdit = mode === "edit";
+	const formAction = isEdit ? `/admin/support/knowledge/${item._id}` : "/admin/support/knowledge";
+	const hiTrans = (item.translations && (typeof item.translations.get === "function" ? item.translations.get("hi") : item.translations.hi)) || {};
+	const enKeywordsStr = Array.isArray(item.keywords) ? item.keywords.join(", ") : (item.keywords || "");
+	const hiKeywordsStr = Array.isArray(hiTrans.keywords) ? hiTrans.keywords.join(", ") : (hiTrans.keywords || "");
+%>
+
+<div class="container-wide py-4 my-2">
+	<div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-4 pb-3 border-bottom">
+		<div>
+			<span class="badge rounded-pill bg-light text-forest border px-3 py-1 mb-2 small fw-semibold">
+				<i class="fa-solid fa-book-medical me-1"></i> Knowledge Editor
+			</span>
+			<h1 class="editorial-title h2 fw-bold mb-1 text-dark">
+				<%= isEdit ? `Edit Entry: ${item.title}` : "Create Support Knowledge Entry" %>
+			</h1>
+			<p class="text-muted small mb-0">
+				Maintain verified English answers and optional Hindi translations. Changes immediately refresh the chatbot retrieval cache.
+			</p>
+		</div>
+		<div class="d-flex flex-wrap align-items-center gap-2">
+			<a href="/admin/support/knowledge" class="btn btn-outline-secondary btn-sm rounded-pill px-3">
+				<i class="fa-solid fa-arrow-left me-1"></i> Back to Knowledge Base
+			</a>
+			<% if (isEdit) { %>
+				<a href="/admin/support/knowledge/<%= item._id %>/preview" class="btn btn-forest-outline btn-sm rounded-pill px-3">
+					<i class="fa-regular fa-eye me-1"></i> Live Preview
+				</a>
+			<% } %>
+		</div>
+	</div>
+
+	<div class="row g-4">
+		<!-- Form Column -->
+		<div class="col-12 col-xl-8">
+			<div class="card border-0 shadow-sm rounded-4">
+				<div class="card-body p-4">
+					<form id="supportKnowledgeForm" action="<%= formAction %>" method="POST">
+						<input type="hidden" name="_csrf" value="<%= csrfToken %>">
+
+						<!-- Classification & Publishing -->
+						<h2 class="h6 fw-bold text-dark text-uppercase mb-3">1. Classification &amp; Visibility</h2>
+						<div class="row g-3 mb-4">
+							<div class="col-12 col-md-4">
+								<label for="kbType" class="form-label small fw-semibold">Entry Type</label>
+								<select id="kbType" name="type" class="form-select" required>
+									<% options.types.forEach((t) => { %>
+										<option value="<%= t %>" <%= item.type === t ? 'selected' : '' %>><%= t %></option>
+									<% }) %>
+								</select>
+							</div>
+							<div class="col-12 col-md-4">
+								<label for="kbCategory" class="form-label small fw-semibold">Category</label>
+								<select id="kbCategory" name="category" class="form-select" required>
+									<% options.categories.forEach((cat) => { %>
+										<option value="<%= cat %>" <%= item.category === cat ? 'selected' : '' %>><%= cat %></option>
+									<% }) %>
+								</select>
+							</div>
+							<div class="col-12 col-md-4">
+								<label for="kbDisplayOrder" class="form-label small fw-semibold">Display Order</label>
+								<input type="number" id="kbDisplayOrder" name="displayOrder" class="form-control" min="0" max="10000" value="<%= typeof item.displayOrder === 'number' ? item.displayOrder : 100 %>">
+							</div>
+							<div class="col-12 col-md-6">
+								<label for="kbSlug" class="form-label small fw-semibold">URL Slug (auto-generated if blank)</label>
+								<input type="text" id="kbSlug" name="slug" class="form-control" maxlength="140" value="<%= item.slug || '' %>" placeholder="e.g. booking-cancellation-policy">
+							</div>
+							<div class="col-12 col-md-6">
+								<label for="kbPolicySourceUrl" class="form-label small fw-semibold">Verified Source Path (optional)</label>
+								<input type="text" id="kbPolicySourceUrl" name="policySourceUrl" class="form-control" maxlength="500" value="<%= item.policySourceUrl || '' %>" placeholder="/terms or /privacy">
+							</div>
+							<div class="col-12 col-md-6">
+								<div class="form-check form-switch mt-2">
+									<input type="hidden" name="isPublished" value="false">
+									<input class="form-check-input" type="checkbox" role="switch" id="kbIsPublished" name="isPublished" value="true" <%= item.isPublished ? 'checked' : '' %>>
+									<label class="form-check-label fw-semibold" for="kbIsPublished">Published (visible to customers &amp; AI chatbot)</label>
+								</div>
+							</div>
+							<div class="col-12 col-md-6">
+								<div class="form-check form-switch mt-2">
+									<input type="hidden" name="isOfficialPolicy" value="false">
+									<input class="form-check-input" type="checkbox" role="switch" id="kbIsOfficialPolicy" name="isOfficialPolicy" value="true" <%= item.isOfficialPolicy ? 'checked' : '' %>>
+									<label class="form-check-label fw-semibold" for="kbIsOfficialPolicy">Official Policy (lock canonical wording strictly)</label>
+								</div>
+							</div>
+						</div>
+
+						<hr class="my-4">
+
+						<!-- English Canonical Content -->
+						<h2 class="h6 fw-bold text-dark text-uppercase mb-3">2. English Canonical Content (Required)</h2>
+						<div class="mb-3">
+							<label for="kbTitle" class="form-label small fw-semibold">Question / Title (English) *</label>
+							<input type="text" id="kbTitle" name="title" class="form-control" required minlength="3" maxlength="240" value="<%= item.title || '' %>" placeholder="How do I pay for a booking on Manzenia?">
+						</div>
+						<div class="mb-3">
+							<label for="kbSummary" class="form-label small fw-semibold">Short Summary (English)</label>
+							<input type="text" id="kbSummary" name="summary" class="form-control" maxlength="500" value="<%= item.summary || '' %>" placeholder="Brief 1-sentence answer summary shown in FAQ listings.">
+						</div>
+						<div class="mb-3">
+							<label for="kbContent" class="form-label small fw-semibold">Full Verified Answer / Article Content (English) *</label>
+							<textarea id="kbContent" name="content" class="form-control" rows="6" required minlength="10" maxlength="8000" placeholder="Write the clear, accurate customer-facing guidance..."><%= item.content || '' %></textarea>
+						</div>
+						<div class="mb-4">
+							<label for="kbKeywords" class="form-label small fw-semibold">Search Keywords (comma-separated)</label>
+							<input type="text" id="kbKeywords" name="keywords" class="form-control" value="<%= enKeywordsStr %>" placeholder="payment, razorpay, upi, refund, booking">
+						</div>
+
+						<hr class="my-4">
+
+						<!-- Hindi Localization -->
+						<div class="d-flex align-items-center justify-content-between mb-3">
+							<h2 class="h6 fw-bold text-dark text-uppercase mb-0">3. Hindi Localization (हिंदी अनुवाद – Optional)</h2>
+							<span class="badge rounded-pill bg-primary-subtle text-primary-emphasis small">Multilingual KB</span>
+						</div>
+						<p class="text-muted small mb-3">
+							If provided (both Hindi title and content), customers querying in Hindi receive this verified Hindi wording instead of on-the-fly translation.
+						</p>
+						<div class="mb-3">
+							<label for="kbHiTitle" class="form-label small fw-semibold">Title / Question (Hindi)</label>
+							<input type="text" id="kbHiTitle" name="hiTitle" class="form-control" maxlength="240" value="<%= hiTrans.title || '' %>" placeholder="मंज़ेनिया पर बुकिंग का भुगतान कैसे करें?">
+						</div>
+						<div class="mb-3">
+							<label for="kbHiSummary" class="form-label small fw-semibold">Short Summary (Hindi)</label>
+							<input type="text" id="kbHiSummary" name="hiSummary" class="form-control" maxlength="500" value="<%= hiTrans.summary || '' %>">
+						</div>
+						<div class="mb-3">
+							<label for="kbHiContent" class="form-label small fw-semibold">Full Verified Answer (Hindi)</label>
+							<textarea id="kbHiContent" name="hiContent" class="form-control" rows="5" maxlength="8000"><%= hiTrans.content || '' %></textarea>
+						</div>
+						<div class="mb-4">
+							<label for="kbHiKeywords" class="form-label small fw-semibold">Hindi Keywords (comma-separated)</label>
+							<input type="text" id="kbHiKeywords" name="hiKeywords" class="form-control" value="<%= hiKeywordsStr %>" placeholder="भुगतान, रिफंड, बुकिंग, रद्दीकरण">
+						</div>
+
+						<div class="d-flex flex-wrap gap-2 justify-content-end pt-2">
+							<a href="/admin/support/knowledge" class="btn btn-outline-secondary rounded-pill px-4">Cancel</a>
+							<button type="submit" class="btn btn-forest rounded-pill px-4">
+								<i class="fa-solid fa-floppy-disk me-1"></i>
+								<%= isEdit ? "Save Changes" : "Create Knowledge Entry" %>
+							</button>
+						</div>
+					</form>
+				</div>
+			</div>
+		</div>
+
+		<!-- Live Customer Preview Column -->
+		<div class="col-12 col-xl-4">
+			<div class="card border-0 shadow-sm rounded-4 sticky-top">
+				<div class="card-header bg-white border-bottom py-3 px-4 d-flex align-items-center justify-content-between">
+					<span class="fw-bold text-dark small text-uppercase">Live Customer Preview</span>
+					<div class="btn-group btn-group-sm" role="group" aria-label="Preview language switcher">
+						<button type="button" class="btn btn-forest" data-preview-lang-btn="en">EN</button>
+						<button type="button" class="btn btn-outline-secondary" data-preview-lang-btn="hi">HI</button>
+					</div>
+				</div>
+				<div class="card-body p-4">
+					<div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+						<span id="kbLivePreviewLangBadge" class="badge rounded-pill bg-light text-dark border">English (en)</span>
+						<span id="kbLivePreviewStatusBadge" class="badge rounded-pill bg-success-subtle text-success border border-success-subtle">Published</span>
+					</div>
+					<div id="kbLivePreviewFallbackNote" class="alert alert-warning py-2 px-3 small d-none">
+						Hindi translation is incomplete; English canonical fallback is shown.
+					</div>
+					<h3 id="kbLivePreviewTitle" class="h5 fw-bold text-dark mb-2">Untitled Knowledge Entry</h3>
+					<p id="kbLivePreviewSummary" class="text-muted small mb-3"></p>
+					<div id="kbLivePreviewContent" class="p-3 rounded-3 bg-light border small text-dark"></div>
+				</div>
+			</div>
+		</div>
+	</div>
+</div>
+
+<script src="/js/admin-support.js?v=<%= assetVersion %>" nonce="<%= cspNonce || '' %>"></script>

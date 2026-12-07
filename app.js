@@ -171,7 +171,7 @@ app.locals.filters = {};
 app.locals.csrfToken = "";
 app.locals.cspNonce = "";
 const assetHash = crypto.createHash("sha256");
-for (const assetRel of ["public/css/style.css", "public/css/rating.css", "public/js/script.js", "public/js/search.js", "public/js/listing-form.js", "public/js/listing-show.js", "public/js/auth-profile.js", "public/js/checkout.js", "public/js/ai-recommend.js", "public/js/ai-assistant.js"]) {
+for (const assetRel of ["public/css/style.css", "public/css/rating.css", "public/js/script.js", "public/js/search.js", "public/js/listing-form.js", "public/js/listing-show.js", "public/js/auth-profile.js", "public/js/checkout.js", "public/js/ai-recommend.js", "public/js/ai-assistant.js", "public/js/admin-support.js"]) {
 	try {
 		assetHash.update(fs.readFileSync(path.join(__dirname, assetRel)));
 	} catch {}

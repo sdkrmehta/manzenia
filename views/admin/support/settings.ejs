@@ -1,0 +1,181 @@
+<% layout("/layouts/boilerplate") %>
+
+<div class="container-wide py-4 my-2">
+	<!-- Header -->
+	<div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-4 pb-3 border-bottom">
+		<div>
+			<span class="badge rounded-pill bg-light text-forest border px-3 py-1 mb-2 small fw-semibold">
+				<i class="fa-solid fa-sliders me-1"></i> Support Availability &amp; Escalation Controls
+			</span>
+			<h1 class="editorial-title h2 fw-bold mb-1 text-dark">
+				Customer Support Chatbot Settings
+			</h1>
+			<p class="text-muted small mb-0">
+				Control public chatbot availability, unavailable fallback notices (EN/HI), allowed support categories, and administrator escalation thresholds.
+			</p>
+		</div>
+		<div class="d-flex flex-wrap align-items-center gap-2">
+			<a href="/admin" class="btn btn-outline-secondary btn-sm rounded-pill px-3">
+				<i class="fa-solid fa-arrow-left me-1"></i> Admin Home
+			</a>
+			<a href="/admin/support/knowledge" class="btn btn-forest-outline btn-sm rounded-pill px-3">
+				<i class="fa-solid fa-book-open me-1"></i> Knowledge Base
+			</a>
+		</div>
+	</div>
+
+	<div class="row g-4">
+		<div class="col-12 col-xl-8">
+			<div class="card border-0 shadow-sm rounded-4">
+				<div class="card-body p-4">
+					<form action="/admin/support/settings" method="POST">
+						<input type="hidden" name="_csrf" value="<%= csrfToken %>">
+						<input type="hidden" name="_settingsForm" value="1">
+
+						<!-- Availability Controls -->
+						<h2 class="h6 fw-bold text-dark text-uppercase mb-3">1. Chatbot Enable / Disable &amp; Fallback Banner</h2>
+						<div class="p-3 rounded-3 bg-light border mb-3">
+							<div class="form-check form-switch">
+								<input type="hidden" name="chatbotEnabled" value="false">
+								<input class="form-check-input" type="checkbox" role="switch" id="settingsChatbotEnabled" name="chatbotEnabled" value="true" <%= supportSettings.chatbotEnabled ? 'checked' : '' %>>
+								<label class="form-check-label fw-bold text-dark" for="settingsChatbotEnabled">
+									Enable AI Customer Support Chatbot
+								</label>
+							</div>
+							<div class="text-muted small mt-1">
+								When disabled, customers cannot send new live AI chat messages, while direct FAQ viewing and support ticket creation remain available cleanly.
+							</div>
+						</div>
+
+						<div class="mb-3">
+							<label for="availabilityMessage" class="form-label small fw-semibold">Unavailable / Maintenance Message (English)</label>
+							<textarea id="availabilityMessage" name="availabilityMessage" class="form-control" rows="2" maxlength="500" required><%= supportSettings.availabilityMessage %></textarea>
+						</div>
+
+						<div class="mb-4">
+							<label for="availabilityMessageHi" class="form-label small fw-semibold">Unavailable / Maintenance Message (Hindi)</label>
+							<textarea id="availabilityMessageHi" name="availabilityMessageHi" class="form-control" rows="2" maxlength="500"><%= supportSettings.availabilityMessageHi || '' %></textarea>
+						</div>
+
+						<hr class="my-4">
+
+						<!-- Supported Ticket & Support Categories -->
+						<h2 class="h6 fw-bold text-dark text-uppercase mb-3">2. Enabled Support Categories</h2>
+						<div class="row g-2 mb-4">
+							<% options.ticketCategories.forEach((cat) => { %>
+								<div class="col-6 col-md-4">
+									<div class="form-check">
+										<input class="form-check-input" type="checkbox" id="cat_<%= cat %>" name="enabledCategories" value="<%= cat %>" <%= (supportSettings.enabledCategories || []).includes(cat) ? 'checked' : '' %>>
+										<label class="form-check-label small" for="cat_<%= cat %>"><%= cat %></label>
+									</div>
+								</div>
+							<% }) %>
+						</div>
+
+						<hr class="my-4">
+
+						<!-- Escalation & Quota -->
+						<h2 class="h6 fw-bold text-dark text-uppercase mb-3">3. Escalation &amp; Quota Protection</h2>
+						<div class="row g-3 mb-3">
+							<div class="col-12 col-md-6">
+								<label for="escalationConfidenceThreshold" class="form-label small fw-semibold">Escalation Confidence Threshold (0.10 – 0.95)</label>
+								<input type="number" id="escalationConfidenceThreshold" name="escalationConfidenceThreshold" class="form-control" min="0.1" max="0.95" step="0.05" value="<%= supportSettings.escalationConfidenceThreshold %>">
+								<div class="form-text small">AI answers below this confidence prompt administrator escalation or ticket creation.</div>
+							</div>
+							<div class="col-12 col-md-6">
+								<label for="dailyChatRequestCap" class="form-label small fw-semibold">Daily Gemini Chat Quota Cap (per day)</label>
+								<input type="number" id="dailyChatRequestCap" name="dailyChatRequestCap" class="form-control" min="10" max="100000" value="<%= supportSettings.dailyChatRequestCap %>">
+								<div class="form-text small">Protects free-tier Gemini API budget from abnormal traffic spikes.</div>
+							</div>
+						</div>
+
+						<div class="form-check form-switch mb-4">
+							<input type="hidden" name="autoEscalateUrgent" value="false">
+							<input class="form-check-input" type="checkbox" role="switch" id="autoEscalateUrgent" name="autoEscalateUrgent" value="true" <%= supportSettings.autoEscalateUrgent ? 'checked' : '' %>>
+							<label class="form-check-label small fw-semibold" for="autoEscalateUrgent">
+								Automatically recommend high-priority ticket escalation for urgent payment, double-charge, or account-lock issues
+							</label>
+						</div>
+
+						<hr class="my-4">
+
+						<!-- Admin Notifications -->
+						<h2 class="h6 fw-bold text-dark text-uppercase mb-3">4. Administrator Notification Routing</h2>
+						<div class="form-check form-switch mb-3">
+							<input type="hidden" name="emailNotificationsEnabled" value="false">
+							<input class="form-check-input" type="checkbox" role="switch" id="emailNotificationsEnabled" name="emailNotificationsEnabled" value="true" <%= supportSettings.emailNotificationsEnabled ? 'checked' : '' %>>
+							<label class="form-check-label small fw-semibold" for="emailNotificationsEnabled">
+								Enable Resend email alerts to support administrators
+							</label>
+						</div>
+
+						<div class="mb-3">
+							<label for="adminNotificationEmail" class="form-label small fw-semibold">Admin Support Alert Email (optional override)</label>
+							<input type="email" id="adminNotificationEmail" name="adminNotificationEmail" class="form-control" maxlength="200" value="<%= supportSettings.adminNotificationEmail || '' %>" placeholder="Leave blank to use default SUPPORT_EMAIL env setting">
+						</div>
+
+						<div class="mb-4">
+							<label class="form-label small fw-semibold d-block">Notify Admins On Events</label>
+							<div class="row g-2">
+								<% options.notificationEvents.forEach((evt) => { %>
+									<div class="col-12 col-md-6">
+										<div class="form-check">
+											<input class="form-check-input" type="checkbox" id="evt_<%= evt %>" name="notifyOnEvents" value="<%= evt %>" <%= (supportSettings.notifyOnEvents || []).includes(evt) ? 'checked' : '' %>>
+											<label class="form-check-label small" for="evt_<%= evt %>"><%= evt %></label>
+										</div>
+									</div>
+								<% }) %>
+							</div>
+						</div>
+
+						<div class="d-flex justify-content-end">
+							<button type="submit" class="btn btn-forest rounded-pill px-4">
+								<i class="fa-solid fa-floppy-disk me-1"></i> Save Support Settings
+							</button>
+						</div>
+					</form>
+				</div>
+			</div>
+		</div>
+
+		<!-- Status Sidebar -->
+		<div class="col-12 col-xl-4">
+			<div class="card border-0 shadow-sm rounded-4 mb-4">
+				<div class="card-header bg-white border-bottom py-3 px-4 fw-bold text-dark small text-uppercase">
+					Current Runtime State
+				</div>
+				<div class="card-body p-4">
+					<div class="d-flex align-items-center justify-content-between mb-3">
+						<span class="small text-muted">Chatbot Status</span>
+						<span class="badge rounded-pill <%= supportSettings.chatbotEnabled ? 'bg-success-subtle text-success border border-success-subtle' : 'bg-danger-subtle text-danger border border-danger-subtle' %>">
+							<%= supportSettings.chatbotEnabled ? "Enabled" : "Disabled" %>
+						</span>
+					</div>
+					<div class="d-flex align-items-center justify-content-between mb-3">
+						<span class="small text-muted">Confidence Threshold</span>
+						<span class="fw-semibold font-tabular"><%= supportSettings.escalationConfidenceThreshold %></span>
+					</div>
+					<div class="d-flex align-items-center justify-content-between mb-3">
+						<span class="small text-muted">Daily Chat Cap</span>
+						<span class="fw-semibold font-tabular"><%= supportSettings.dailyChatRequestCap %></span>
+					</div>
+					<div class="d-flex align-items-center justify-content-between mb-3">
+						<span class="small text-muted">Supported Languages</span>
+						<span class="fw-semibold"><%= (supportSettings.supportedLanguages || ["en", "hi"]).join(", ").toUpperCase() %></span>
+					</div>
+					<hr>
+					<form action="/admin/support/settings/toggle-chatbot" method="POST" data-support-confirm="<%= supportSettings.chatbotEnabled ? 'Disable the public customer support chatbot now?' : 'Enable the public customer support chatbot now?' %>">
+						<input type="hidden" name="_csrf" value="<%= csrfToken %>">
+						<input type="hidden" name="returnTo" value="settings">
+						<button type="submit" class="btn w-100 rounded-pill <%= supportSettings.chatbotEnabled ? 'btn-outline-danger' : 'btn-success' %>">
+							<i class="fa-solid <%= supportSettings.chatbotEnabled ? 'fa-power-off' : 'fa-play' %> me-1"></i>
+							<%= supportSettings.chatbotEnabled ? "Quick Disable Chatbot" : "Quick Enable Chatbot" %>
+						</button>
+					</form>
+				</div>
+			</div>
+		</div>
+	</div>
+</div>
+
+<script src="/js/admin-support.js?v=<%= assetVersion %>" nonce="<%= cspNonce || '' %>"></script>

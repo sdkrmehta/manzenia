@@ -1,0 +1,281 @@
+<% layout("/layouts/boilerplate") %>
+
+<div class="container-wide py-4 my-2">
+	<!-- Header & Admin Navigation -->
+	<div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-4 pb-3 border-bottom">
+		<div>
+			<span class="badge rounded-pill bg-light text-forest border px-3 py-1 mb-2 small fw-semibold">
+				<i class="fa-solid fa-headset me-1"></i> Customer Support Administration
+			</span>
+			<h1 class="editorial-title h2 fw-bold mb-1 text-dark">
+				Support Knowledge Base &amp; FAQs
+			</h1>
+			<p class="text-muted small mb-0">
+				Manage verified FAQs, troubleshooting guides, and bilingual official policy answers used by the customer support system.
+			</p>
+		</div>
+		<div class="d-flex flex-wrap align-items-center gap-2">
+			<a href="/admin" class="btn btn-outline-secondary btn-sm rounded-pill px-3">
+				<i class="fa-solid fa-arrow-left me-1"></i> Admin Home
+			</a>
+			<a href="/admin/support/settings" class="btn btn-forest-outline btn-sm rounded-pill px-3">
+				<i class="fa-solid fa-sliders me-1"></i> Chatbot Settings
+			</a>
+			<a href="/admin/support/knowledge/new" class="btn btn-forest btn-sm rounded-pill px-3">
+				<i class="fa-solid fa-plus me-1"></i> Add Entry
+			</a>
+		</div>
+	</div>
+
+	<!-- Chatbot Availability Control Strip -->
+	<div class="card border-0 shadow-sm rounded-4 mb-4">
+		<div class="card-body d-flex flex-wrap align-items-center justify-content-between gap-3 py-3 px-4">
+			<div class="d-flex align-items-center gap-3">
+				<span class="badge rounded-pill px-3 py-2 <%= supportSettings.chatbotEnabled ? 'bg-success-subtle text-success border border-success-subtle' : 'bg-danger-subtle text-danger border border-danger-subtle' %>">
+					<i class="fa-solid <%= supportSettings.chatbotEnabled ? 'fa-circle-check' : 'fa-circle-pause' %> me-1"></i>
+					Chatbot <%= supportSettings.chatbotEnabled ? "Enabled" : "Disabled" %>
+				</span>
+				<div>
+					<div class="fw-semibold text-dark small">Public Customer Support Chatbot Availability</div>
+					<div class="text-muted small">
+						<% if (supportSettings.chatbotEnabled) { %>
+							Customers can ask questions using published knowledge entries (Daily cap: <%= supportSettings.dailyChatRequestCap %>).
+						<% } else { %>
+							Unavailable banner shown: "<%= supportSettings.availabilityMessage %>"
+						<% } %>
+					</div>
+				</div>
+			</div>
+			<div class="d-flex flex-wrap align-items-center gap-2">
+				<form action="/admin/support/settings/toggle-chatbot" method="POST" data-support-confirm="<%= supportSettings.chatbotEnabled ? 'Disable the public customer support chatbot now?' : 'Enable the public customer support chatbot now?' %>">
+					<input type="hidden" name="_csrf" value="<%= csrfToken %>">
+					<input type="hidden" name="returnTo" value="knowledge">
+					<button type="submit" class="btn btn-sm rounded-pill px-3 <%= supportSettings.chatbotEnabled ? 'btn-outline-danger' : 'btn-success' %>">
+						<i class="fa-solid <%= supportSettings.chatbotEnabled ? 'fa-power-off' : 'fa-play' %> me-1"></i>
+						<%= supportSettings.chatbotEnabled ? "Disable Chatbot" : "Enable Chatbot" %>
+					</button>
+				</form>
+				<form action="/admin/support/knowledge/restore-defaults" method="POST" data-support-confirm="Restore any missing verified Manzenia default FAQs and policy guides without overwriting existing edits?">
+					<input type="hidden" name="_csrf" value="<%= csrfToken %>">
+					<button type="submit" class="btn btn-forest-outline btn-sm rounded-pill px-3">
+						<i class="fa-solid fa-rotate-left me-1"></i> Restore Missing Defaults
+					</button>
+				</form>
+			</div>
+		</div>
+	</div>
+
+	<!-- KPI Overview Cards -->
+	<div class="row g-3 mb-4">
+		<div class="col-6 col-md-4 col-xl">
+			<div class="card border-0 shadow-sm rounded-4 h-100">
+				<div class="card-body py-3">
+					<div class="text-muted small fw-semibold text-uppercase mb-1">Total Entries</div>
+					<div class="h3 fw-bold mb-0 font-tabular text-dark"><%= knowledgeResult.stats.total %></div>
+				</div>
+			</div>
+		</div>
+		<div class="col-6 col-md-4 col-xl">
+			<div class="card border-0 shadow-sm rounded-4 h-100">
+				<div class="card-body py-3">
+					<div class="text-muted small fw-semibold text-uppercase mb-1">Published</div>
+					<div class="h3 fw-bold mb-0 font-tabular text-success"><%= knowledgeResult.stats.published %></div>
+				</div>
+			</div>
+		</div>
+		<div class="col-6 col-md-4 col-xl">
+			<div class="card border-0 shadow-sm rounded-4 h-100">
+				<div class="card-body py-3">
+					<div class="text-muted small fw-semibold text-uppercase mb-1">Drafts</div>
+					<div class="h3 fw-bold mb-0 font-tabular text-warning"><%= knowledgeResult.stats.drafts %></div>
+				</div>
+			</div>
+		</div>
+		<div class="col-6 col-md-6 col-xl">
+			<div class="card border-0 shadow-sm rounded-4 h-100">
+				<div class="card-body py-3">
+					<div class="text-muted small fw-semibold text-uppercase mb-1">Official Policies</div>
+					<div class="h3 fw-bold mb-0 font-tabular text-forest"><%= knowledgeResult.stats.policies %></div>
+				</div>
+			</div>
+		</div>
+		<div class="col-12 col-md-6 col-xl">
+			<div class="card border-0 shadow-sm rounded-4 h-100">
+				<div class="card-body py-3">
+					<div class="text-muted small fw-semibold text-uppercase mb-1">Hindi Ready (HI)</div>
+					<div class="h3 fw-bold mb-0 font-tabular text-primary"><%= knowledgeResult.stats.hindiTranslated %></div>
+				</div>
+			</div>
+		</div>
+	</div>
+
+	<!-- Search & Filter Bar -->
+	<div class="card border-0 shadow-sm rounded-4 mb-4">
+		<div class="card-body p-3 p-md-4">
+			<form action="/admin/support/knowledge" method="GET" class="row g-2 align-items-end">
+				<div class="col-12 col-lg-4">
+					<label for="filterSearch" class="form-label small fw-semibold text-muted mb-1">Search FAQs, Content, or Keywords</label>
+					<input type="text" id="filterSearch" name="search" class="form-control form-control-sm" value="<%= filters.search %>" placeholder="e.g. refund, UPI, login, रद्द...">
+				</div>
+				<div class="col-6 col-md-3 col-lg-2">
+					<label for="filterType" class="form-label small fw-semibold text-muted mb-1">Type</label>
+					<select id="filterType" name="type" class="form-select form-select-sm">
+						<option value="all" <%= filters.type === 'all' ? 'selected' : '' %>>All Types</option>
+						<% options.types.forEach((t) => { %>
+							<option value="<%= t %>" <%= filters.type === t ? 'selected' : '' %>><%= t %></option>
+						<% }) %>
+					</select>
+				</div>
+				<div class="col-6 col-md-3 col-lg-2">
+					<label for="filterCategory" class="form-label small fw-semibold text-muted mb-1">Category</label>
+					<select id="filterCategory" name="category" class="form-select form-select-sm">
+						<option value="all" <%= filters.category === 'all' ? 'selected' : '' %>>All Categories</option>
+						<% options.categories.forEach((cat) => { %>
+							<option value="<%= cat %>" <%= filters.category === cat ? 'selected' : '' %>><%= cat %></option>
+						<% }) %>
+					</select>
+				</div>
+				<div class="col-6 col-md-3 col-lg-2">
+					<label for="filterStatus" class="form-label small fw-semibold text-muted mb-1">Status</label>
+					<select id="filterStatus" name="status" class="form-select form-select-sm">
+						<option value="all" <%= filters.status === 'all' ? 'selected' : '' %>>All Statuses</option>
+						<option value="published" <%= filters.status === 'published' ? 'selected' : '' %>>Published</option>
+						<option value="draft" <%= filters.status === 'draft' ? 'selected' : '' %>>Draft / Unpublished</option>
+					</select>
+				</div>
+				<div class="col-6 col-md-3 col-lg-2">
+					<label for="filterLang" class="form-label small fw-semibold text-muted mb-1">View Language</label>
+					<select id="filterLang" name="language" class="form-select form-select-sm">
+						<option value="en" <%= filters.language === 'en' ? 'selected' : '' %>>English (EN)</option>
+						<option value="hi" <%= filters.language === 'hi' ? 'selected' : '' %>>Hindi (HI)</option>
+					</select>
+				</div>
+				<div class="col-12 d-flex flex-wrap gap-2 mt-3">
+					<button type="submit" class="btn btn-forest btn-sm rounded-pill px-4">
+						<i class="fa-solid fa-magnifying-glass me-1"></i> Filter Knowledge
+					</button>
+					<a href="/admin/support/knowledge" class="btn btn-outline-secondary btn-sm rounded-pill px-3">
+						Reset
+					</a>
+				</div>
+			</form>
+		</div>
+	</div>
+
+	<!-- Knowledge Entries Table -->
+	<div class="card border-0 shadow-sm rounded-4 overflow-hidden">
+		<div class="card-header bg-white border-bottom py-3 px-4 d-flex flex-wrap align-items-center justify-content-between gap-2">
+			<span class="fw-semibold text-dark">
+				Knowledge Entries (<span class="font-tabular"><%= knowledgeResult.total %></span> matching)
+			</span>
+			<span class="text-muted small">Displaying <%= filters.language === "hi" ? "Hindi localized content (with English fallback)" : "English canonical content" %></span>
+		</div>
+		<% if (!knowledgeResult.items.length) { %>
+			<div class="card-body text-center py-5">
+				<i class="fa-regular fa-folder-open fa-2x text-muted mb-3"></i>
+				<h2 class="h5 fw-bold text-dark">No matching knowledge entries found</h2>
+				<p class="text-muted small mb-3">Try clearing your search filters, adding a new FAQ, or restoring verified defaults.</p>
+				<a href="/admin/support/knowledge/new" class="btn btn-forest btn-sm rounded-pill px-4">
+					<i class="fa-solid fa-plus me-1"></i> Create Knowledge Entry
+				</a>
+			</div>
+		<% } else { %>
+			<div class="table-responsive">
+				<table class="table table-hover align-middle mb-0">
+					<thead class="table-light small text-uppercase text-muted">
+						<tr>
+							<th class="ps-4">Entry &amp; Slug</th>
+							<th>Type / Category</th>
+							<th>Languages</th>
+							<th>Status</th>
+							<th class="text-end pe-4">Actions</th>
+						</tr>
+					</thead>
+					<tbody>
+						<% knowledgeResult.items.forEach((item) => { %>
+							<% const hasHi = Boolean(item.translations && item.translations.hi && item.translations.hi.title && item.translations.hi.content); %>
+							<tr>
+								<td class="ps-4 py-3">
+									<div class="d-flex flex-wrap align-items-center gap-2 mb-1">
+										<a href="/admin/support/knowledge/<%= item._id %>/preview" class="fw-bold text-dark text-decoration-none">
+											<%= item.title %>
+										</a>
+										<% if (item.isOfficialPolicy) { %>
+											<span class="badge rounded-pill bg-info-subtle text-info-emphasis border border-info-subtle small">
+												Official Policy
+											</span>
+										<% } %>
+									</div>
+									<div class="text-muted small mb-1"><%= item.summary || item.content.slice(0, 120) %></div>
+									<div class="small text-secondary">
+										<code>/<%= item.slug %></code>
+										<% if (item.policySourceUrl) { %>
+											&bull; Source: <a href="<%= item.policySourceUrl %>" class="text-decoration-none"><%= item.policySourceUrl %></a>
+										<% } %>
+									</div>
+								</td>
+								<td>
+									<div class="d-flex flex-column gap-1 align-items-start">
+										<span class="badge rounded-pill bg-light text-dark border text-uppercase small"><%= item.type %></span>
+										<span class="badge rounded-pill bg-secondary-subtle text-secondary-emphasis small"><%= item.category %></span>
+									</div>
+								</td>
+								<td>
+									<span class="badge rounded-pill <%= hasHi ? 'bg-primary-subtle text-primary-emphasis border border-primary-subtle' : 'bg-light text-muted border' %> small">
+										<%= hasHi ? "EN + HI" : "EN Only" %>
+									</span>
+								</td>
+								<td>
+									<span class="badge rounded-pill <%= item.isPublished ? 'bg-success-subtle text-success border border-success-subtle' : 'bg-warning-subtle text-warning-emphasis border border-warning-subtle' %>">
+										<%= item.isPublished ? "Published" : "Draft" %>
+									</span>
+								</td>
+								<td class="text-end pe-4">
+									<div class="d-inline-flex flex-wrap justify-content-end gap-1">
+										<a href="/admin/support/knowledge/<%= item._id %>/preview" class="btn btn-outline-secondary btn-sm rounded-pill px-2" title="Preview">
+											<i class="fa-regular fa-eye"></i> Preview
+										</a>
+										<a href="/admin/support/knowledge/<%= item._id %>/edit" class="btn btn-forest-outline btn-sm rounded-pill px-2" title="Edit">
+											<i class="fa-regular fa-pen-to-square"></i> Edit
+										</a>
+										<form action="/admin/support/knowledge/<%= item._id %>/toggle-publish" method="POST" class="d-inline">
+											<input type="hidden" name="_csrf" value="<%= csrfToken %>">
+											<button type="submit" class="btn btn-sm rounded-pill px-2 <%= item.isPublished ? 'btn-outline-warning' : 'btn-outline-success' %>">
+												<%= item.isPublished ? "Unpublish" : "Publish" %>
+											</button>
+										</form>
+										<form action="/admin/support/knowledge/<%= item._id %>/delete" method="POST" class="d-inline" data-support-confirm="Permanently delete this knowledge base entry?">
+											<input type="hidden" name="_csrf" value="<%= csrfToken %>">
+											<button type="submit" class="btn btn-outline-danger btn-sm rounded-pill px-2" title="Delete">
+												<i class="fa-regular fa-trash-can"></i>
+											</button>
+										</form>
+									</div>
+								</td>
+							</tr>
+						<% }) %>
+					</tbody>
+				</table>
+			</div>
+		<% } %>
+
+		<% if (knowledgeResult.totalPages > 1) { %>
+			<div class="card-footer bg-white border-top py-3 px-4 d-flex flex-wrap justify-content-between align-items-center gap-2">
+				<span class="small text-muted">
+					Page <span class="font-tabular"><%= knowledgeResult.page %></span> of <span class="font-tabular"><%= knowledgeResult.totalPages %></span>
+				</span>
+				<nav aria-label="Knowledge pagination">
+					<ul class="pagination pagination-sm mb-0">
+						<% for (let p = 1; p <= knowledgeResult.totalPages; p++) { %>
+							<li class="page-item <%= p === knowledgeResult.page ? 'active' : '' %>">
+								<a class="page-link" href="/admin/support/knowledge?page=<%= p %>&search=<%= encodeURIComponent(filters.search) %>&type=<%= encodeURIComponent(filters.type) %>&category=<%= encodeURIComponent(filters.category) %>&status=<%= encodeURIComponent(filters.status) %>&language=<%= encodeURIComponent(filters.language) %>"><%= p %></a>
+							</li>
+						<% } %>
+					</ul>
+				</nav>
+			</div>
+		<% } %>
+	</div>
+</div>
+
+<script src="/js/admin-support.js?v=<%= assetVersion %>" nonce="<%= cspNonce || '' %>"></script>

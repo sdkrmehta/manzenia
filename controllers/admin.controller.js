@@ -1,4 +1,6 @@
 const AdminService = require("../services/admin.service");
+const SupportKnowledgeService = require("../services/supportKnowledge.service");
+const SupportFoundationService = require("../services/supportFoundation.service");
 const ApiResponse = require("../utils/apiResponse");
 
 class AdminController {
@@ -6,8 +8,17 @@ class AdminController {
 	 * Web UI: Platform KPIs and Administration Dashboard.
 	 */
 	static async renderDashboard(req, res) {
-		const metrics = await AdminService.getPlatformMetrics();
-		res.render("admin/dashboard.ejs", { metrics });
+		const [metrics, supportKnowledge, supportSettings] = await Promise.all([
+			AdminService.getPlatformMetrics(),
+			SupportKnowledgeService.listKnowledgeAdmin({ limit: 1 }).catch(() => null),
+			SupportFoundationService.getSettings().catch(() => null),
+		]);
+		const supportSummary = {
+			publishedKnowledge: supportKnowledge?.stats?.published ?? 0,
+			totalKnowledge: supportKnowledge?.stats?.total ?? 0,
+			chatbotEnabled: supportSettings ? Boolean(supportSettings.chatbotEnabled) : true,
+		};
+		res.render("admin/dashboard.ejs", { metrics, supportSummary });
 	}
 
 	/**

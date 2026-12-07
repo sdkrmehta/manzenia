@@ -3,6 +3,7 @@ const router = express.Router();
 const wrapAsync = require("../../../utils/wrapAsync");
 const { isLoggedIn, isAdmin } = require("../../../middleware");
 const adminController = require("../../../controllers/admin.controller");
+const supportAdminController = require("../../../controllers/supportAdmin.controller");
 
 // Admin API endpoints require authentication & admin role
 router.use(isLoggedIn);
@@ -25,5 +26,20 @@ router.delete("/listings/:id", wrapAsync(adminController.deleteListing));
 router.get("/moderation/reviews", wrapAsync(adminController.apiFlaggedReviews));
 router.patch("/moderation/reviews/:id/dismiss", wrapAsync(adminController.dismissReviewFlag));
 router.delete("/moderation/reviews/:id", wrapAsync(adminController.deleteReview));
+
+// Customer Support Knowledge Base & Chatbot Availability API (Isolated Phase 3)
+router.get("/support/knowledge/search", wrapAsync(supportAdminController.apiSearchKnowledge));
+router.post("/support/knowledge/restore-defaults", wrapAsync(supportAdminController.restoreDefaultKnowledge));
+router.get("/support/knowledge", wrapAsync(supportAdminController.apiListKnowledge));
+router.post("/support/knowledge", wrapAsync(supportAdminController.createKnowledge));
+router.get("/support/knowledge/:id", wrapAsync(supportAdminController.apiGetKnowledgeItem));
+router.patch("/support/knowledge/:id", wrapAsync(supportAdminController.updateKnowledge));
+router.put("/support/knowledge/:id", wrapAsync(supportAdminController.updateKnowledge));
+router.patch("/support/knowledge/:id/toggle-publish", wrapAsync(supportAdminController.toggleKnowledgePublish));
+router.delete("/support/knowledge/:id", wrapAsync(supportAdminController.deleteKnowledge));
+
+router.get("/support/settings", wrapAsync(supportAdminController.apiGetSettings));
+router.patch("/support/settings", wrapAsync(supportAdminController.updateSettings));
+router.patch("/support/settings/toggle-chatbot", wrapAsync(supportAdminController.toggleChatbotEnabled));
 
 module.exports = router;
