@@ -167,22 +167,29 @@ async function runTests() {
 	const request = createHttpClient(baseUrl);
 
 	try {
-		// 1. Static CSS & JS Asset Delivery + No Secrets / InnerHTML
+		// 1. Static CSS & JS Asset Delivery + No Secrets / InnerHTML + Visual Regression Fixes
 		const cssRes = await request("GET", "/css/support-widget.css");
 		assert.strictEqual(cssRes.status, 200);
-		assert(cssRes.text.includes(".mz-support-root"));
+		assert(cssRes.text.includes(":root,\n.mz-support-root,\n.mz-support-page-chat-card") || cssRes.text.includes(".mz-support-page-chat-card"), "Support CSS tokens must scope cleanly to /support embedded chat");
 		assert(cssRes.text.includes("right: calc(1.5rem + 68px)"), "Desktop widget must sit cleanly beside .ai-floating-dock");
+		assert(cssRes.text.includes("body:has(#mzSupportPageChatCard) .mz-support-root"), "Redundant floating launcher must hide on /support");
+		assert(cssRes.text.includes(".mz-support-prompts.is-compact"));
+		assert(cssRes.text.includes("min-height: 180px"));
 		assert(cssRes.text.includes(".mz-support-panel"));
 
 		const widgetJsRes = await request("GET", "/js/support-widget.js");
 		assert.strictEqual(widgetJsRes.status, 200);
 		assert(!widgetJsRes.text.includes("AIzaSySupportPhase5TestKey"));
 		assert(!/\.innerHTML\s*=/.test(widgetJsRes.text), "Widget JS must never use innerHTML");
+		assert(!/window\.confirm\s*\(/.test(widgetJsRes.text), "Widget JS should use non-blocking inline reset confirmation");
+		assert(widgetJsRes.text.includes("appendFormattedMessageText"), "Widget JS must format markdown bold text safely");
+		assert(widgetJsRes.text.includes("data-mz-reset-armed"));
 
 		const pageJsRes = await request("GET", "/js/support-page.js");
 		assert.strictEqual(pageJsRes.status, 200);
 		assert(!pageJsRes.text.includes("AIzaSySupportPhase5TestKey"));
 		assert(!/\.innerHTML\s*=/.test(pageJsRes.text), "Support page JS must never use innerHTML");
+		assert(pageJsRes.text.includes("mzSupportWidgetRoot"), "/support page script must hide redundant floating launcher");
 		pass("Isolated CSS & JS assets serve HTTP 200 cleanly without secrets or unsafe DOM sinks");
 
 		// 2. Shared Layout Floating Widget + Footer / Navbar Help Links + AI Dock Isolation

@@ -36,7 +36,7 @@
 			return {
 				title: "मंज़ेनिया कस्टमर सपोर्ट",
 				subtitle: "24/7 AI सहायता • हिंदी / English",
-				placeholder: "अपना प्रश्न लिखें (जैसे बुकिंग, भुगतान, रिफंड)...",
+				placeholder: "अपना प्रश्न लिखें (बुकिंग, पेमेंट, रिफंड)...",
 				sendLabel: "संदेश भेजें",
 				typingText: "सहायता उत्तर तैयार हो रहा है...",
 				resetConfirm: "क्या आप नई सहायता बातचीत शुरू करना चाहते हैं?",
@@ -55,7 +55,7 @@
 		return {
 			title: "Manzenia Support",
 			subtitle: "24/7 AI Help • English / हिंदी",
-			placeholder: "Ask about bookings, payments, refunds, login...",
+			placeholder: "Ask about bookings, payments, refunds...",
 			sendLabel: "Send message",
 			typingText: "Preparing support response...",
 			resetConfirm: "Start a fresh customer support conversation?",
@@ -102,6 +102,25 @@
 		});
 	}
 
+	function appendFormattedMessageText(containerEl, rawText) {
+		var text = String(rawText || "");
+		var boldRx = /\*\*([^*\n]+)\*\*/g;
+		var lastIdx = 0;
+		var match;
+		while ((match = boldRx.exec(text)) !== null) {
+			if (match.index > lastIdx) {
+				containerEl.appendChild(document.createTextNode(text.slice(lastIdx, match.index)));
+			}
+			var strong = document.createElement("strong");
+			strong.textContent = match[1];
+			containerEl.appendChild(strong);
+			lastIdx = boldRx.lastIndex;
+		}
+		if (lastIdx < text.length) {
+			containerEl.appendChild(document.createTextNode(text.slice(lastIdx)));
+		}
+	}
+
 	function renderMessageNode(msg) {
 		var role = msg && msg.role === "user" ? "user" : "assistant";
 		var wrap = document.createElement("div");
@@ -109,7 +128,7 @@
 
 		var bubble = document.createElement("div");
 		bubble.className = "mz-support-bubble";
-		bubble.textContent = String((msg && msg.text) || "");
+		appendFormattedMessageText(bubble, (msg && msg.text) || "");
 		wrap.appendChild(bubble);
 
 		var actions = Array.isArray(msg && msg.suggestedActions) ? msg.suggestedActions : [];
@@ -284,6 +303,9 @@
 			latestMessages.forEach(function (msg) {
 				messagesEl.appendChild(renderMessageNode(msg));
 			});
+			if (promptsEl) {
+				promptsEl.classList.toggle("is-compact", latestMessages.length > 0);
+			}
 			scrollMessages();
 		}
 
@@ -473,11 +495,40 @@
 		}
 
 		if (resetBtn) {
-			resetBtn.addEventListener("click", function () {
-				var ui = getLocalizedUiText(currentLang);
-				if (latestMessages.length === 0 || window.confirm(ui.resetConfirm)) {
-					resetConversation();
+			var resetArmedTimer = null;
+			var hadResetTextLabel = /\bReset\b/i.test(resetBtn.textContent || "");
+
+			var disarmResetBtn = function () {
+				if (resetArmedTimer) {
+					clearTimeout(resetArmedTimer);
+					resetArmedTimer = null;
 				}
+				resetBtn.removeAttribute("data-mz-reset-armed");
+				while (resetBtn.firstChild) resetBtn.removeChild(resetBtn.firstChild);
+				var icon = document.createElement("i");
+				icon.className = "fa-solid fa-rotate-right";
+				icon.setAttribute("aria-hidden", "true");
+				resetBtn.appendChild(icon);
+				if (hadResetTextLabel) {
+					resetBtn.appendChild(document.createTextNode(" Reset"));
+				}
+			};
+
+			resetBtn.addEventListener("click", function () {
+				if (latestMessages.length === 0) {
+					disarmResetBtn();
+					resetConversation();
+					return;
+				}
+				if (resetBtn.getAttribute("data-mz-reset-armed") === "true") {
+					disarmResetBtn();
+					resetConversation();
+					return;
+				}
+				resetBtn.setAttribute("data-mz-reset-armed", "true");
+				while (resetBtn.firstChild) resetBtn.removeChild(resetBtn.firstChild);
+				resetBtn.textContent = currentLang === "hi" ? "पुष्टि?" : "Confirm?";
+				resetArmedTimer = setTimeout(disarmResetBtn, 4000);
 			});
 		}
 

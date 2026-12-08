@@ -9,7 +9,11 @@
 		var shared = window.MzSupportUI;
 		if (!shared) return;
 
-		// 1. Mount Dedicated Page Chatbot Interface
+		// 1. Mount Dedicated Page Chatbot Interface (and hide redundant floating launcher)
+		var widgetRoot = document.getElementById("mzSupportWidgetRoot");
+		if (widgetRoot) {
+			widgetRoot.classList.add("d-none");
+		}
 		var pageChatCard = document.getElementById("mzSupportPageChatCard");
 		if (pageChatCard) {
 			var pageErrorEl = document.getElementById("mzSupportPageError");
