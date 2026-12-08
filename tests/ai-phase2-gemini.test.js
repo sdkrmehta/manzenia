@@ -345,7 +345,10 @@ async function runTests() {
 		const retryRes = await GeminiService.extractTravelPreferences("Jaipur heritage stay", {}, baseOpts);
 		assert.strictEqual(retryRes.ok, true, "Second attempt after 503 must succeed");
 		assert.strictEqual(retryRes.attempts, 2);
+		assert.strictEqual(retryRes.model, "gemini-3.6-flash", "503 on gemini-3.8-flash must fail over to gemini-3.6-flash on attempt 2");
 		assert.strictEqual(mockGemini.getRequests().length, 2);
+		assert(mockGemini.getRequests()[0].url.includes("gemini-3.8-flash:generateContent"));
+		assert(mockGemini.getRequests()[1].url.includes("gemini-3.6-flash:generateContent"));
 
 		mockGemini.clearRequests();
 		mockGemini.enqueue({ status: 400, errorMessage: "Invalid argument", errorStatus: "INVALID_ARGUMENT" });

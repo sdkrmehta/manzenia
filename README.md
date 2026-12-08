@@ -430,6 +430,7 @@ AI_QUOTA_COOLDOWN_MS=60000        # Cooldown window (ms) after upstream HTTP 429
    - `TRUST_PROXY=1`, `COOKIE_SECURE=true`, `APP_BASE_URL=https://<your-service>.onrender.com`, `CORS_ORIGIN=https://<your-service>.onrender.com`
    - `RATE_LIMIT_STORE=mongo` (or `redis` if `REDIS_URL` is configured)
    - `GEMINI_API_KEY` (from Google AI Studio), `GEMINI_MODEL=gemini-3.8-flash`, `AI_RECOMMENDATIONS_ENABLED=true`
+   - `SUPPORT_GUEST_TOKEN_SECRET` (64+ char random hex via `npm run secrets:generate`)
    - Existing `RAZORPAY_*`, `RESEND_*`, `CLOUD_*`, and `OTP_HASH_SECRET` secrets
 3. **Health Check Path:** Set Render's Health Check Path to `/ready` (returns HTTP `200` once MongoDB is connected).
 

@@ -349,6 +349,9 @@ async function runTests() {
 		});
 		assert.strictEqual(retryRes.ok, true);
 		assert.strictEqual(retryRes.attempts, 2);
+		assert.strictEqual(retryRes.model, "gemini-3.6-flash", "503 on primary model must fail over to gemini-3.6-flash");
+		assert(mockGemini.getRequests()[0].url.includes("gemini-3.8-flash:generateContent"));
+		assert(mockGemini.getRequests()[1].url.includes("gemini-3.6-flash:generateContent"));
 		assert.deepStrictEqual(retryRes.data.citedSlugs, [realSlug]);
 		assert.deepStrictEqual(retryRes.data.navigationTargets, ["/terms"]);
 

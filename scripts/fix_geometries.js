@@ -11,8 +11,19 @@ async function fixGeometries() {
 			console.log("[MIGRATION] Connected to MongoDB.");
 		}
 
-		const listings = await Listing.find({ status: { $ne: "archived" } });
-		console.log(`[MIGRATION] Inspecting ${listings.length} listings...`);
+		const listings = await Listing.find({
+			status: { $ne: "archived" },
+			$or: [
+				{ geometry: { $exists: false } },
+				{ "geometry.coordinates": { $exists: false } },
+				{ "geometry.coordinates.1": { $exists: false } },
+				{
+					"geometry.coordinates.0": { $gt: 77.204, $lt: 77.214 },
+					"geometry.coordinates.1": { $gt: 28.608, $lt: 28.619 },
+				},
+			],
+		}).select("title location country geometry");
+		console.log(`[MIGRATION] Inspecting ${listings.length} candidate listings for geometry repair...`);
 
 		let updatedCount = 0;
 		for (const listing of listings) {

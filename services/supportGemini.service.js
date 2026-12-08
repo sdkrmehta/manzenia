@@ -166,12 +166,30 @@ const SUPPORT_TURN_JOI_SCHEMA = Joi.object({
 const MAX_QUOTA_ENTRIES = 5000;
 const FAQ_CACHE_TTL_MS = 60 * 1000;
 const FAQ_CACHE_MAX_ENTRIES = 200;
+const MODEL_OVERLOAD_COOLDOWN_MS = 45 * 1000;
 
 const clientCache = new Map();
 const userQuotaStore = new Map();
 const publicFaqCache = new Map();
+const modelOverloadCooldownUntil = new Map();
 let quotaCooldownUntil = 0;
 let dailyCounter = { dayKey: "", count: 0 };
+
+function selectOrderedModels(primaryModel, fallbackModels = []) {
+	const unique = Array.from(
+		new Set(
+			[primaryModel, ...(Array.isArray(fallbackModels) ? fallbackModels : [])]
+				.map((m) => String(m || "").trim())
+				.filter(Boolean),
+		),
+	);
+	const now = Date.now();
+	const healthy = unique.filter((m) => !(modelOverloadCooldownUntil.get(m) > now));
+	const overloaded = unique
+		.filter((m) => modelOverloadCooldownUntil.get(m) > now)
+		.sort((a, b) => (modelOverloadCooldownUntil.get(a) || 0) - (modelOverloadCooldownUntil.get(b) || 0));
+	return [...healthy, ...overloaded];
+}
 
 function parseTrustedSupportBaseUrl(rawUrl) {
 	if (typeof rawUrl !== "string" || !rawUrl.trim()) return "";
@@ -255,6 +273,9 @@ function classifyGeminiError(err) {
 	if (status === 401 || status === 403 || lower.includes("api key not valid") || lower.includes("permission denied")) {
 		return { code: "AUTH_ERROR", statusCode: 502, retryable: false, message: "Gemini API authentication failed" };
 	}
+	if (status === 404 && (lower.includes("model") || lower.includes("not found"))) {
+		return { code: "MODEL_UNAVAILABLE", statusCode: 404, retryable: true, message: rawMessage || "Gemini model unavailable" };
+	}
 	if (status === 400 || status === 404) {
 		return { code: "BAD_REQUEST", statusCode: 400, retryable: false, message: rawMessage || "Invalid Gemini support request" };
 	}
@@ -310,6 +331,11 @@ class SupportGeminiService {
 			overrides.model !== undefined && String(overrides.model).trim()
 				? String(overrides.model).trim()
 				: env.SUPPORT_GEMINI_MODEL || "gemini-3.8-flash";
+		const fallbackModels = Array.isArray(overrides.fallbackModels)
+			? overrides.fallbackModels.map((m) => String(m || "").trim()).filter((m) => m && m !== model)
+			: (env.SUPPORT_GEMINI_FALLBACK_MODELS || ["gemini-3.6-flash", "gemini-3.5-flash-lite"]).filter(
+					(m) => m !== model,
+				);
 		const baseUrl =
 			overrides.baseUrl !== undefined
 				? parseTrustedSupportBaseUrl(String(overrides.baseUrl || ""))
@@ -351,6 +377,7 @@ class SupportGeminiService {
 			enabled,
 			apiKey,
 			model,
+			fallbackModels,
 			baseUrl,
 			timeoutMs,
 			attemptTimeoutMs,
@@ -489,6 +516,7 @@ class SupportGeminiService {
 		userQuotaStore.clear();
 		clientCache.clear();
 		publicFaqCache.clear();
+		modelOverloadCooldownUntil.clear();
 	}
 
 	static async _invokeWithAbortTimeout(fn, timeoutMs) {
@@ -699,7 +727,9 @@ class SupportGeminiService {
 		const deadline = startMs + overallBudgetMs;
 		const client = this._getClient(cfg);
 
+		const orderedModels = selectOrderedModels(cfg.model, cfg.fallbackModels);
 		let lastFailure = null;
+		let lastAttemptModel = orderedModels[0] || cfg.model;
 		let attemptsUsed = 0;
 
 		for (let attempt = 1; attempt <= cfg.maxAttempts; attempt++) {
@@ -713,6 +743,9 @@ class SupportGeminiService {
 				break;
 			}
 
+			const attemptModel =
+				orderedModels[Math.min(attempt - 1, orderedModels.length - 1)] || cfg.model;
+			lastAttemptModel = attemptModel;
 			const thisAttemptTimeoutMs = Math.min(cfg.attemptTimeoutMs, remainingMs);
 			attemptsUsed = attempt;
 
@@ -720,7 +753,7 @@ class SupportGeminiService {
 				const response = await this._invokeWithAbortTimeout(
 					(abortSignal) =>
 						client.models.generateContent({
-							model: cfg.model,
+							model: attemptModel,
 							contents: promptParts.join("\n\n"),
 							config: {
 								temperature: 0.2,
@@ -737,13 +770,13 @@ class SupportGeminiService {
 				const rawText = response && typeof response.text === "string" ? response.text : "";
 				const parsed = parseJsonSafely(rawText);
 				if (!parsed.ok) {
-					safeLog("warn", "invalid_json", { model: cfg.model, attempt, error: parsed.error });
+					safeLog("warn", "invalid_json", { model: attemptModel, attempt, error: parsed.error });
 					return {
 						ok: false,
 						fallbackRequired: true,
 						code: "INVALID_RESPONSE",
 						message: parsed.error,
-						model: cfg.model,
+						model: attemptModel,
 						latencyMs: Date.now() - startMs,
 						attempts: attemptsUsed,
 					};
@@ -756,13 +789,13 @@ class SupportGeminiService {
 				});
 				if (error) {
 					const errMsg = error.details.map((d) => d.message).join("; ");
-					safeLog("warn", "schema_validation_failed", { model: cfg.model, attempt, error: errMsg });
+					safeLog("warn", "schema_validation_failed", { model: attemptModel, attempt, error: errMsg });
 					return {
 						ok: false,
 						fallbackRequired: true,
 						code: "INVALID_RESPONSE",
 						message: `Support AI response failed schema validation: ${errMsg}`,
-						model: cfg.model,
+						model: attemptModel,
 						latencyMs: Date.now() - startMs,
 						attempts: attemptsUsed,
 					};
@@ -797,14 +830,14 @@ class SupportGeminiService {
 				}
 
 				const latencyMs = Date.now() - startMs;
-				safeLog("info", "structured_success", { model: cfg.model, attempts: attemptsUsed, latencyMs });
+				safeLog("info", "structured_success", { model: attemptModel, attempts: attemptsUsed, latencyMs });
 
 				return {
 					ok: true,
 					fallbackRequired: false,
 					cached: false,
 					data: normalizedData,
-					model: cfg.model,
+					model: attemptModel,
 					latencyMs,
 					attempts: attemptsUsed,
 					quota: { user: userQuota, daily: dailyQuota },
@@ -816,7 +849,7 @@ class SupportGeminiService {
 				if (classified.code === "QUOTA_EXHAUSTED") {
 					quotaCooldownUntil = Math.max(quotaCooldownUntil, Date.now() + cfg.quotaCooldownMs);
 					safeLog("warn", "quota_exhausted", {
-						model: cfg.model,
+						model: attemptModel,
 						attempt,
 						cooldownMs: cfg.quotaCooldownMs,
 					});
@@ -827,14 +860,27 @@ class SupportGeminiService {
 						statusCode: 429,
 						retryAfterMs: cfg.quotaCooldownMs,
 						message: classified.message,
-						model: cfg.model,
+						model: attemptModel,
 						latencyMs: Date.now() - startMs,
 						attempts: attemptsUsed,
 					};
 				}
 
+				if (
+					(classified.code === "TRANSIENT_ERROR" || classified.code === "MODEL_UNAVAILABLE") &&
+					orderedModels.length > 1
+				) {
+					modelOverloadCooldownUntil.set(attemptModel, Date.now() + MODEL_OVERLOAD_COOLDOWN_MS);
+				}
+
+				const nextModel =
+					classified.retryable && attempt < cfg.maxAttempts
+						? orderedModels[Math.min(attempt, orderedModels.length - 1)] || cfg.model
+						: "";
+
 				safeLog("warn", "attempt_failed", {
-					model: cfg.model,
+					model: attemptModel,
+					...(nextModel && nextModel !== attemptModel ? { nextModel } : {}),
 					attempt,
 					code: classified.code,
 					status: classified.statusCode,
@@ -846,7 +892,10 @@ class SupportGeminiService {
 					break;
 				}
 
-				const backoffMs = cfg.retryBaseDelayMs * Math.pow(2, attempt - 1);
+				const backoffMs =
+					nextModel && nextModel !== attemptModel
+						? Math.min(50, cfg.retryBaseDelayMs)
+						: cfg.retryBaseDelayMs * Math.pow(2, attempt - 1);
 				if (deadline - Date.now() <= backoffMs + 30) break;
 				await sleep(backoffMs);
 			}
@@ -858,7 +907,7 @@ class SupportGeminiService {
 			code: (lastFailure && lastFailure.code) || "API_ERROR",
 			statusCode: (lastFailure && lastFailure.statusCode) || 502,
 			message: (lastFailure && lastFailure.message) || "Gemini support request failed",
-			model: cfg.model,
+			model: lastAttemptModel,
 			latencyMs: Date.now() - startMs,
 			attempts: attemptsUsed,
 		};

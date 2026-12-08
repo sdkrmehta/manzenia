@@ -326,10 +326,24 @@ function isRealGeminiApiKey(val) {
 	);
 }
 
+function parseModelList(rawValue, fallbackList) {
+	if (typeof rawValue === "string" && rawValue.trim()) {
+		return rawValue
+			.split(",")
+			.map((m) => m.trim())
+			.filter(Boolean);
+	}
+	return [...fallbackList];
+}
+
 const rawGeminiApiKey = resolveEnvSecret("GEMINI_API_KEY");
 const geminiApiKey = isRealGeminiApiKey(rawGeminiApiKey) ? rawGeminiApiKey : "";
 const geminiModel =
 	String(process.env.GEMINI_MODEL || "gemini-3.8-flash").trim() || "gemini-3.8-flash";
+const geminiFallbackModels = parseModelList(process.env.GEMINI_FALLBACK_MODELS, [
+	"gemini-3.6-flash",
+	"gemini-3.5-flash-lite",
+]).filter((m) => m !== geminiModel);
 const geminiApiBase = parseTrustedHttpUrl(process.env.GEMINI_API_BASE, "", true);
 const aiRecommendationsEnabled = parseBooleanEnv(process.env.AI_RECOMMENDATIONS_ENABLED, true);
 const aiMaxRequestsPerUser = Math.max(
@@ -366,6 +380,10 @@ const supportGeminiApiKey = explicitSupportGeminiApiKey || geminiApiKey;
 const supportGeminiModel =
 	String(process.env.SUPPORT_GEMINI_MODEL || geminiModel || "gemini-3.8-flash").trim() ||
 	"gemini-3.8-flash";
+const supportGeminiFallbackModels = parseModelList(
+	process.env.SUPPORT_GEMINI_FALLBACK_MODELS || process.env.GEMINI_FALLBACK_MODELS,
+	["gemini-3.6-flash", "gemini-3.5-flash-lite"],
+).filter((m) => m !== supportGeminiModel);
 const supportChatbotRequestLimit = Math.max(
 	1,
 	parseInt(process.env.SUPPORT_CHATBOT_REQUEST_LIMIT, 10) || 25,
@@ -497,6 +515,7 @@ const env = {
 	// Google Gemini & AI Recommendations (backend-only configuration)
 	GEMINI_API_KEY: geminiApiKey,
 	GEMINI_MODEL: geminiModel,
+	GEMINI_FALLBACK_MODELS: geminiFallbackModels,
 	GEMINI_API_BASE: geminiApiBase,
 	isGeminiConfigured: Boolean(geminiApiKey),
 	AI_RECOMMENDATIONS_ENABLED: aiRecommendationsEnabled,
@@ -511,6 +530,7 @@ const env = {
 	SUPPORT_CHATBOT_ENABLED: supportChatbotEnabled,
 	SUPPORT_GEMINI_API_KEY: supportGeminiApiKey,
 	SUPPORT_GEMINI_MODEL: supportGeminiModel,
+	SUPPORT_GEMINI_FALLBACK_MODELS: supportGeminiFallbackModels,
 	isSupportGeminiConfigured: Boolean(supportGeminiApiKey),
 	SUPPORT_CHATBOT_REQUEST_LIMIT: supportChatbotRequestLimit,
 	SUPPORT_CHATBOT_DAILY_LIMIT: supportChatbotDailyLimit,

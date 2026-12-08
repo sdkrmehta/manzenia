@@ -11,6 +11,8 @@ function genHex(bytes = 32) {
 function main() {
 	console.log("# Copy these freshly generated secrets into your secrets manager or host env:");
 	console.log(`SESSION_SECRET=${genHex(32)}`);
+	console.log(`OTP_HASH_SECRET=${genHex(32)}`);
+	console.log(`SUPPORT_GUEST_TOKEN_SECRET=${genHex(32)}`);
 	console.log(`PAYMENT_WEBHOOK_SECRET=${genHex(32)}`);
 	console.log(`HEALTH_CHECK_TOKEN=${genHex(24)}`);
 	console.log(`REDIS_PASSWORD=${genHex(24)}`);
