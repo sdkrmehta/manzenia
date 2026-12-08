@@ -188,14 +188,24 @@ class SupportFoundationService {
 	}
 
 	/**
-	 * Validate, create, and audit a support ticket for an authenticated customer or guest.
-	 * Returns `{ ticket, guestAccessToken }` where `guestAccessToken` is returned once for guests.
+	 * Validate, create, and audit a support ticket strictly for an authenticated customer.
 	 */
 	static async createTicketRecord(
 		payload = {},
 		{ user = null, escalated = false, escalatedByRole = "", escalationReason = "", ipAddress = "" } = {},
 	) {
-		const { error, value } = supportTicketCreateSchema.validate(payload, {
+		const isAuthenticated = Boolean(user && user._id && mongoose.Types.ObjectId.isValid(user._id));
+		if (!isAuthenticated) {
+			throw AppError.unauthorized("Please log in to create a support ticket.");
+		}
+		if (user.emailVerified === false) {
+			throw AppError.forbidden("Please verify your email address before creating a support ticket.");
+		}
+
+		const sanitizedPayload = { ...(payload || {}) };
+		delete sanitizedPayload.guestContact;
+
+		const { error, value } = supportTicketCreateSchema.validate(sanitizedPayload, {
 			abortEarly: false,
 			stripUnknown: true,
 		});
@@ -203,20 +213,10 @@ class SupportFoundationService {
 			throw AppError.badRequest(error.details.map((d) => d.message).join("; "));
 		}
 
-		const isAuthenticated = Boolean(user && user._id && mongoose.Types.ObjectId.isValid(user._id));
-		if (!isAuthenticated && (!value.guestContact || !value.guestContact.email)) {
-			throw AppError.badRequest(
-				"Please log in or provide verified guest contact details (name and email) to create a support ticket",
-			);
-		}
-
 		let verifiedBookingId = null;
 		let verifiedListingId = null;
 		let verifiedHostId = null;
 		if (value.bookingId) {
-			if (!isAuthenticated) {
-				throw AppError.forbidden("Authentication is required to link a booking to a support ticket");
-			}
 			const bookingFilter =
 				user.role === "admin"
 					? { _id: value.bookingId }
@@ -255,39 +255,22 @@ class SupportFoundationService {
 			: "platform_admin";
 		const initialStatus = isEscalated ? "awaiting_admin" : "open";
 		const resolvedEscalatedRole = isEscalated
-			? escalatedByRole || (isAuthenticated ? "customer" : "guest")
+			? escalatedByRole || "customer"
 			: "";
 
-		let guestAccessToken = null;
 		let ticket = null;
 
 		for (let attempt = 0; attempt < 3; attempt++) {
 			const ticketId = generateTicketId();
-			let guestAccessTokenHash = null;
-			let guestAccessTokenExpiresAt = null;
-
-			if (!isAuthenticated) {
-				guestAccessToken = generateGuestAccessToken();
-				guestAccessTokenHash = hashGuestAccessToken(guestAccessToken, ticketId);
-				guestAccessTokenExpiresAt = new Date(
-					Date.now() + GUEST_TOKEN_TTL_DAYS * 24 * 60 * 60 * 1000,
-				);
-			}
 
 			try {
 				ticket = await SupportTicket.create({
 					ticketId,
-					user: isAuthenticated ? user._id : null,
-					isGuest: !isAuthenticated,
-					guestContact: isAuthenticated
-						? { fullName: "", email: "", phone: "" }
-						: {
-								fullName: value.guestContact.fullName,
-								email: value.guestContact.email,
-								phone: value.guestContact.phone || "",
-							},
-					guestAccessTokenHash,
-					guestAccessTokenExpiresAt,
+					user: user._id,
+					isGuest: false,
+					guestContact: { fullName: "", email: "", phone: "" },
+					guestAccessTokenHash: null,
+					guestAccessTokenExpiresAt: null,
 					subject: value.subject,
 					description: value.description,
 					category: value.category,
@@ -297,7 +280,7 @@ class SupportFoundationService {
 					language: value.language,
 					escalated: isEscalated,
 					escalationReason: isEscalated ? escalationReason || "" : "",
-					escalatedBy: isEscalated && isAuthenticated ? user._id : null,
+					escalatedBy: isEscalated ? user._id : null,
 					escalatedByRole: resolvedEscalatedRole,
 					escalatedAt: isEscalated ? now : null,
 					resolutionMode,
@@ -314,8 +297,8 @@ class SupportFoundationService {
 						{
 							fromStatus: "",
 							toStatus: initialStatus,
-							changedBy: isAuthenticated ? user._id : null,
-							changedByRole: isAuthenticated ? "customer" : "guest",
+							changedBy: user._id,
+							changedByRole: "customer",
 							note: isEscalated
 								? "Ticket created via support escalation"
 								: verifiedHostId
@@ -333,22 +316,20 @@ class SupportFoundationService {
 			}
 		}
 
-		const senderName = isAuthenticated
-			? user.fullName || user.username || "Customer"
-			: value.guestContact.fullName;
+		const senderName = user.fullName || user.username || "Customer";
 
 		await SupportMessage.create({
 			ticket: ticket._id,
-			senderUser: isAuthenticated ? user._id : null,
-			senderRole: isAuthenticated ? "customer" : "guest",
+			senderUser: user._id,
+			senderRole: "customer",
 			senderName,
 			body: value.description,
 			isInternalNote: false,
 		});
 
 		await this.recordAuditLog({
-			actorUser: isAuthenticated ? user._id : null,
-			actorRole: isAuthenticated ? "customer" : "guest",
+			actorUser: user._id,
+			actorRole: "customer",
 			action: "ticket.created",
 			targetType: "ticket",
 			targetId: ticket.ticketId,
@@ -356,7 +337,7 @@ class SupportFoundationService {
 				category: ticket.category,
 				priority: ticket.priority,
 				source: ticket.source,
-				isGuest: ticket.isGuest,
+				isGuest: false,
 				escalated: ticket.escalated,
 				resolutionMode: ticket.resolutionMode,
 				assignedHost: ticket.assignedHost ? String(ticket.assignedHost) : null,
@@ -368,7 +349,7 @@ class SupportFoundationService {
 		const cleanTicket = await SupportTicket.findById(ticket._id);
 		return {
 			ticket: cleanTicket,
-			guestAccessToken,
+			guestAccessToken: null,
 		};
 	}
 

@@ -284,13 +284,15 @@ class SupportLanguageService {
 				sensitiveWarning:
 					"सुरक्षा के लिए कृपया चैट में पासवर्ड, OTP, कार्ड नंबर, CVV, UPI PIN या बैंक विवरण कभी साझा न करें। हमने आपकी संवेदनशील जानकारी सुरक्षित रूप से छिपा दी है।",
 				chatbotDisabledFallback:
-					"AI चैटबॉट अभी अस्थायी रूप से बंद है। आप नीचे दिए गए सत्यापित FAQ देख सकते हैं या सहायता टीम के लिए सपोर्ट टिकट बना सकते हैं।",
+					"AI चैटबॉट अभी अस्थायी रूप से बंद है। आप नीचे दिए गए सत्यापित FAQ देख सकते हैं या लॉगिन करने के बाद सहायता टीम के लिए सपोर्ट टिकट बना सकते हैं।",
 				authRequiredBooking:
-					"आपकी गोपनीयता और सुरक्षा के लिए, निजी बुकिंग विवरण, रद्दीकरण या रिफंड की स्थिति देखने हेतु कृपया अपने मंज़ेनिया खाते में लॉगिन (/login) करें। यदि आप लॉगिन नहीं कर पा रहे हैं, तो आप गेस्ट सपोर्ट टिकट बना सकते हैं।",
+					"आपकी गोपनीयता और सुरक्षा के लिए, निजी बुकिंग विवरण, रद्दीकरण, रिफंड की स्थिति देखने या नया सपोर्ट टिकट बनाने हेतु कृपया अपने मंज़ेनिया खाते में लॉगिन (/login) करें।",
 				adminRequiredNotice:
-					"इस समस्या के लिए हमारे सहायता प्रशासक (Administrator) की समीक्षा आवश्यक है। कृपया एक सपोर्ट टिकट बनाएं ताकि एडमिन टीम आपकी सहायता कर सके। ध्यान दें: स्वचालित AI सहायक 24/7 उपलब्ध है, जबकि मानव एडमिन उत्तर वास्तविक उपलब्धता पर निर्भर करता है।",
+					"इस समस्या के लिए हमारे सहायता प्रशासक (Administrator) की समीक्षा आवश्यक है। कृपया लॉगिन करने के बाद एक सपोर्ट टिकट बनाएं ताकि एडमिन टीम आपकी सहायता कर सके। ध्यान दें: स्वचालित AI सहायक 24/7 उपलब्ध है, जबकि मानव एडमिन उत्तर वास्तविक उपलब्धता पर निर्भर करता है।",
+				loginRequiredForTicketNote:
+					"सपोर्ट टिकट केवल खाते में लॉगिन (/login) करने के बाद ही बनाया जा सकता है।",
 				noKbMatchFallback:
-					"क्षमा करें, इस विषय पर मेरे पास पर्याप्त सत्यापित जानकारी नहीं है। कृपया अधिक स्पष्ट विवरण दें या एडमिनिस्ट्रेटर सहायता के लिए सपोर्ट टिकट बनाएं।",
+					"क्षमा करें, इस विषय पर मेरे पास पर्याप्त सत्यापित जानकारी नहीं है। कृपया अधिक स्पष्ट विवरण दें या एडमिनिस्ट्रेटर सहायता के लिए लॉगिन करके सपोर्ट टिकट बनाएं।",
 				unsupportedLanguageNotice:
 					"मैं मुख्य रूप से अंग्रेज़ी (English) और हिंदी (Hindi) में सबसे विश्वसनीय सहायता प्रदान करता हूँ। मुख्य नीतिगत शर्तों के सटीक अर्थ के लिए कृपया अंग्रेज़ी या हिंदी में पूछें।",
 			};
@@ -310,13 +312,15 @@ class SupportLanguageService {
 			sensitiveWarning:
 				"For your security, please never share passwords, OTP codes, payment card numbers, CVV, UPI PINs, or bank account credentials in chat. Sensitive details have been redacted before processing.",
 			chatbotDisabledFallback:
-				"The live AI customer support assistant is currently paused by administrators. You can browse verified FAQs below or submit a support ticket.",
+				"The live AI customer support assistant is currently paused by administrators. You can browse verified FAQs below or log in to submit a support ticket.",
 			authRequiredBooking:
-				"For your privacy and security, viewing private booking details, payment records, cancellations, or refund status requires signing in to your Manzenia account (/login). If you cannot log in, you can submit a general support ticket with your email.",
+				"For your privacy and security, viewing private booking details, payment records, cancellations, refund status, or creating a support ticket requires signing in to your Manzenia account (/login).",
 			adminRequiredNotice:
-				"Administrator assistance is recommended for this issue. Please submit a support ticket so our team can review it (AI support is automated 24/7; human administrator response times depend on availability).",
+				"Administrator assistance is recommended for this issue. Please log in and submit a support ticket so our team can review it (AI support is automated 24/7; human administrator response times depend on availability).",
+			loginRequiredForTicketNote:
+				"Support tickets can only be generated after logging in to your Manzenia account (/login).",
 			noKbMatchFallback:
-				"I do not have enough verified knowledge-base details to answer that reliably yet. Would you like to rephrase your question or create a support ticket for administrator assistance?",
+				"I do not have enough verified knowledge-base details to answer that reliably yet. Would you like to rephrase your question or log in to create a support ticket for administrator assistance?",
 			unsupportedLanguageNotice: isOther
 				? "Note: Manzenia support currently guarantees verified accuracy primarily in English and Hindi. Here is verified guidance in English (with key policy terms preserved):"
 				: "",

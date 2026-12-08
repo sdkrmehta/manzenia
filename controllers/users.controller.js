@@ -120,6 +120,18 @@ module.exports.resendVerificationOtp = async (req, res) => {
 };
 
 module.exports.renderLoginForm = (req, res) => {
+	const rawNext =
+		typeof req.query?.next === "string"
+			? req.query.next
+			: typeof req.query?.redirect === "string"
+				? req.query.redirect
+				: "";
+	if (rawNext && req.session) {
+		const safeNext = sanitizeLoginRedirect(rawNext, "");
+		if (safeNext) {
+			req.session.redirectUrl = safeNext;
+		}
+	}
 	res.render("users/login.ejs");
 };
 

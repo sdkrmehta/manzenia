@@ -417,8 +417,8 @@ async function runTests() {
 		// Ensure Support calls did NOT touch Recommendation Gemini endpoint server
 		assert.strictEqual(mockAiRecGemini.requests.length, 0);
 
-		// Guest submits ticket -> receives CSPRNG token -> dual Resend emails dispatched without leaking token
-		const guestTicketRes = await guest.request("POST", "/support/api/tickets", {
+		// Unauthenticated visitor must log in before generating a support ticket
+		const blockedGuestTicketRes = await guest.request("POST", "/support/api/tickets", {
 			headers: { Origin: baseUrl, "X-CSRF-Token": guestCsrf, Accept: "application/json" },
 			body: {
 				subject: "Guest enquiry on invoice format for corporate stay",
@@ -429,22 +429,29 @@ async function runTests() {
 				guestContact: { fullName: "Kavita Joshi", email: "kavita@example.com" },
 			},
 		});
-		assert.strictEqual(guestTicketRes.status, 201);
-		const guestTicketId = guestTicketRes.json.data.ticket.ticketId;
-		const guestToken = guestTicketRes.json.data.guestAccessToken;
-		assert(typeof guestToken === "string" && guestToken.length >= 64);
+		assert.strictEqual(blockedGuestTicketRes.status, 401);
 
-		for (const mail of mockResend.sent) {
-			assert(!String(mail.html || "").includes(guestToken));
-			assert(!String(mail.text || "").includes(guestToken));
-		}
-
-		// Authenticated Traveler A inspects booking via /support, cancels via 2-step chat confirm -> Booking + Refund + Locks updated
+		// Authenticated Traveler A logs in, creates a support ticket, inspects booking via /support, cancels via 2-step chat confirm -> Booking + Refund + Locks updated
 		const custA = createHttpClient(baseUrl);
 		const csrfA = await custA.login("p9trav_a", "TravPassA!234");
 		const supportHub = await custA.request("GET", "/support");
 		assert.strictEqual(supportHub.status, 200);
 		assert(supportHub.text.includes("Cloudpine Chalet Manali"));
+
+		const custChatTicketRes = await custA.request("POST", "/support/api/tickets", {
+			headers: { Origin: baseUrl, "X-CSRF-Token": csrfA, Accept: "application/json" },
+			body: {
+				subject: "Customer enquiry on GST invoice breakdown",
+				description: "Need clarification on GST invoice breakdown for my upcoming stay.",
+				category: "payment",
+				priority: "high",
+				source: "chatbot",
+			},
+		});
+		assert.strictEqual(custChatTicketRes.status, 201);
+		const guestTicketId = custChatTicketRes.json.data.ticket.ticketId;
+		assert.strictEqual(custChatTicketRes.json.data.ticket.isGuest, false);
+		assert.strictEqual(custChatTicketRes.json.data.guestAccessToken, null);
 
 		const cancelTurn1 = await custA.request("POST", "/support/api/chat", {
 			headers: { Origin: baseUrl, "X-CSRF-Token": csrfA, Accept: "application/json" },

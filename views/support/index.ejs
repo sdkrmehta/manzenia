@@ -56,7 +56,7 @@
 	<div class="row g-4 mb-5 align-items-start">
 		<!-- Dedicated Support Chatbot Column -->
 		<div class="col-12 col-lg-8">
-			<div id="mzSupportPageChatCard" class="card border-0 shadow-sm rounded-4 overflow-hidden mz-support-page-chat-card">
+			<div id="mzSupportPageChatCard" class="card border-0 shadow-sm rounded-4 overflow-hidden mz-support-page-chat-card" data-mz-authenticated="<%= currUser ? 'true' : 'false' %>">
 				<div class="mz-support-panel-header">
 					<div>
 						<h2 class="mz-support-header-title">AI Customer Support Assistant</h2>
@@ -87,11 +87,19 @@
 
 				<div id="mzSupportPageTicketBanner" class="px-4 py-2 bg-warning-subtle border-bottom small d-none">
 					<div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
-						<span class="text-warning-emphasis fw-semibold">
-							<i class="fa-solid fa-triangle-exclamation me-1"></i>
-							Administrator escalation recommended for this query.
-						</span>
-						<a href="#ticket-form" class="btn btn-warning btn-sm rounded-pill fw-semibold text-dark">Go to Ticket Request Options</a>
+						<% if (currUser) { %>
+							<span class="text-warning-emphasis fw-semibold">
+								<i class="fa-solid fa-triangle-exclamation me-1"></i>
+								Human review recommended for this query.
+							</span>
+							<a href="#ticket-form" class="btn btn-warning btn-sm rounded-pill fw-semibold text-dark">Go to Ticket Form</a>
+						<% } else { %>
+							<span class="text-warning-emphasis fw-semibold">
+								<i class="fa-solid fa-lock me-1"></i>
+								Please log in first to generate a support ticket for this query.
+							</span>
+							<a href="/login?next=%2Fsupport%23ticket-form" class="btn btn-warning btn-sm rounded-pill fw-semibold text-dark">Log In to Create Ticket</a>
+						<% } %>
 					</div>
 				</div>
 
@@ -140,44 +148,44 @@
 						<i class="fa-solid fa-ticket me-2 text-warning"></i>Create a Support Ticket
 					</h2>
 					<p class="small text-muted mb-3">
-						Need human administrator assistance with a failed payment, dispute, refund, or account issue?
+						Need assistance with a booking, payment, refund, or account issue?
 					</p>
-					<% if (ticketPrefill && ticketPrefill.fromChat) { %>
-						<div class="alert alert-info py-2 px-3 small mb-3">
-							Escalate your question directly to our support queue below.
-						</div>
-					<% } %>
-					<form id="mzSupportTicketCreateForm" action="/support/tickets" method="POST">
-						<input type="hidden" name="_csrf" value="<%= csrfToken %>">
-						<input type="hidden" name="source" value="support_page">
-						<input type="hidden" name="language" value="<%= activeLang %>">
-
-						<div class="mb-2">
-							<label for="ticketSubject" class="form-label small fw-semibold mb-1">Subject *</label>
-							<input type="text" id="ticketSubject" name="subject" class="form-control form-control-sm" required minlength="3" maxlength="200" value="<%= ticketPrefill ? ticketPrefill.subject : '' %>" placeholder="Brief summary of your issue">
-						</div>
-
-						<div class="row g-2 mb-2">
-							<div class="col-7">
-								<label for="ticketCategory" class="form-label small fw-semibold mb-1">Category</label>
-								<select id="ticketCategory" name="category" class="form-select form-select-sm">
-									<% (ticketCategories || []).forEach((cat) => { %>
-										<option value="<%= cat %>" <%= (ticketPrefill && ticketPrefill.category === cat) ? 'selected' : '' %>><%= cat %></option>
-									<% }) %>
-								</select>
+					<% if (currUser) { %>
+						<% if (ticketPrefill && ticketPrefill.fromChat) { %>
+							<div class="alert alert-info py-2 px-3 small mb-3">
+								Submit your support request below so the right property host or administrator can review it.
 							</div>
-							<div class="col-5">
-								<label for="ticketPriority" class="form-label small fw-semibold mb-1">Priority</label>
-								<select id="ticketPriority" name="priority" class="form-select form-select-sm">
-									<option value="low" <%= (ticketPrefill && ticketPrefill.priority === 'low') ? 'selected' : '' %>>Low</option>
-									<option value="medium" <%= (!ticketPrefill || ticketPrefill.priority === 'medium') ? 'selected' : '' %>>Medium</option>
-									<option value="high" <%= (ticketPrefill && ticketPrefill.priority === 'high') ? 'selected' : '' %>>High</option>
-									<option value="urgent" <%= (ticketPrefill && ticketPrefill.priority === 'urgent') ? 'selected' : '' %>>Urgent</option>
-								</select>
-							</div>
-						</div>
+						<% } %>
+						<form id="mzSupportTicketCreateForm" action="/support/tickets" method="POST">
+							<input type="hidden" name="_csrf" value="<%= csrfToken %>">
+							<input type="hidden" name="source" value="support_page">
+							<input type="hidden" name="language" value="<%= activeLang %>">
 
-						<% if (currUser) { %>
+							<div class="mb-2">
+								<label for="ticketSubject" class="form-label small fw-semibold mb-1">Subject *</label>
+								<input type="text" id="ticketSubject" name="subject" class="form-control form-control-sm" required minlength="3" maxlength="200" value="<%= ticketPrefill ? ticketPrefill.subject : '' %>" placeholder="Brief summary of your issue">
+							</div>
+
+							<div class="row g-2 mb-2">
+								<div class="col-7">
+									<label for="ticketCategory" class="form-label small fw-semibold mb-1">Category</label>
+									<select id="ticketCategory" name="category" class="form-select form-select-sm">
+										<% (ticketCategories || []).forEach((cat) => { %>
+											<option value="<%= cat %>" <%= (ticketPrefill && ticketPrefill.category === cat) ? 'selected' : '' %>><%= cat %></option>
+										<% }) %>
+									</select>
+								</div>
+								<div class="col-5">
+									<label for="ticketPriority" class="form-label small fw-semibold mb-1">Priority</label>
+									<select id="ticketPriority" name="priority" class="form-select form-select-sm">
+										<option value="low" <%= (ticketPrefill && ticketPrefill.priority === 'low') ? 'selected' : '' %>>Low</option>
+										<option value="medium" <%= (!ticketPrefill || ticketPrefill.priority === 'medium') ? 'selected' : '' %>>Medium</option>
+										<option value="high" <%= (ticketPrefill && ticketPrefill.priority === 'high') ? 'selected' : '' %>>High</option>
+										<option value="urgent" <%= (ticketPrefill && ticketPrefill.priority === 'urgent') ? 'selected' : '' %>>Urgent</option>
+									</select>
+								</div>
+							</div>
+
 							<% if (Array.isArray(selectableBookings) && selectableBookings.length > 0) { %>
 								<div class="mb-2">
 									<label for="ticketBookingId" class="form-label small fw-semibold mb-1">Related Booking (optional — routes to Property Host)</label>
@@ -191,30 +199,32 @@
 									</select>
 								</div>
 							<% } %>
-						<% } else { %>
-							<div class="p-2 rounded-3 bg-light border mb-2">
-								<div class="small fw-semibold text-dark mb-1">Verified Guest Contact Info</div>
-								<div class="mb-2">
-									<input type="text" name="guestContact[fullName]" class="form-control form-control-sm" required minlength="2" maxlength="120" placeholder="Your Full Name *">
-								</div>
-								<div class="mb-2">
-									<input type="email" name="guestContact[email]" class="form-control form-control-sm" required maxlength="180" placeholder="Your Email Address *">
-								</div>
-								<div>
-									<input type="text" name="guestContact[phone]" class="form-control form-control-sm" maxlength="30" placeholder="Phone Number (optional)">
-								</div>
+
+							<div class="mb-3">
+								<label for="ticketDescription" class="form-label small fw-semibold mb-1">Description *</label>
+								<textarea id="ticketDescription" name="description" class="form-control form-control-sm" rows="3" required minlength="5" maxlength="4000" placeholder="Describe the issue clearly (do not enter card CVVs, passwords, or UPI PINs)..."></textarea>
 							</div>
-						<% } %>
 
-						<div class="mb-3">
-							<label for="ticketDescription" class="form-label small fw-semibold mb-1">Description *</label>
-							<textarea id="ticketDescription" name="description" class="form-control form-control-sm" rows="3" required minlength="5" maxlength="4000" placeholder="Describe the issue clearly (do not enter card CVVs, passwords, or UPI PINs)..."></textarea>
+							<button type="submit" class="btn btn-forest btn-sm w-100 rounded-pill fw-semibold">
+								<i class="fa-solid fa-paper-plane me-1"></i> Submit Support Ticket
+							</button>
+						</form>
+					<% } else { %>
+						<div class="p-3 rounded-3 bg-light border mb-3 small text-secondary">
+							<div class="fw-semibold text-dark mb-1">
+								<i class="fa-solid fa-user-lock me-1 text-forest"></i> Sign in required
+							</div>
+							Support tickets are generated only after you log in to your Manzenia account so requests link securely to your verified profile, reservations, and property host resolution workflow.
 						</div>
-
-						<button type="submit" class="btn btn-forest btn-sm w-100 rounded-pill fw-semibold">
-							<i class="fa-solid fa-paper-plane me-1"></i> Submit Support Ticket
-						</button>
-					</form>
+						<div class="d-grid gap-2">
+							<a href="/login?next=%2Fsupport%23ticket-form" class="btn btn-forest btn-sm rounded-pill fw-semibold">
+								<i class="fa-solid fa-right-to-bracket me-1"></i> Log In to Create Ticket
+							</a>
+							<a href="/signup" class="btn btn-outline-secondary btn-sm rounded-pill">
+								Create Free Account
+							</a>
+						</div>
+					<% } %>
 				</div>
 			</div>
 
@@ -225,23 +235,29 @@
 						<i class="fa-solid fa-magnifying-glass-location me-2 text-success"></i>Customer Ticket Tracking
 					</h2>
 					<p class="small text-muted mb-3">
-						View submitted tickets, read administrator responses, or look up a guest enquiry using its secure Access Token.
+						View your submitted tickets, read host or administrator responses, and track case progress.
 					</p>
 					<div class="d-grid gap-2 mb-3">
-						<a href="/support/tickets" class="btn btn-forest-outline btn-sm rounded-pill">
-							<i class="fa-solid fa-list-check me-1"></i> Open Support Tickets Dashboard
-						</a>
+						<% if (currUser) { %>
+							<a href="/support/tickets" class="btn btn-forest-outline btn-sm rounded-pill">
+								<i class="fa-solid fa-list-check me-1"></i> Open Support Tickets Dashboard
+							</a>
+						<% } else { %>
+							<a href="/login?next=%2Fsupport%2Ftickets" class="btn btn-forest-outline btn-sm rounded-pill">
+								<i class="fa-solid fa-right-to-bracket me-1"></i> Sign In to Track Your Tickets
+							</a>
+						<% } %>
 					</div>
 					<form action="/support/tickets/lookup" method="POST" class="border-top pt-3">
 						<input type="hidden" name="_csrf" value="<%= csrfToken %>">
-						<div class="small fw-semibold text-dark mb-2">Quick Guest Ticket Lookup</div>
+						<div class="small fw-semibold text-dark mb-2">Legacy Token Ticket Lookup</div>
 						<div class="mb-2">
 							<input type="text" name="ticketId" class="form-control form-control-sm" required placeholder="Ticket ID (TKT-...)">
 						</div>
 						<div class="mb-2">
-							<input type="password" name="token" class="form-control form-control-sm" required placeholder="Guest Access Token">
+							<input type="password" name="token" class="form-control form-control-sm" required placeholder="Legacy Access Token">
 						</div>
-						<button type="submit" class="btn btn-outline-secondary btn-sm w-100 rounded-pill">Lookup Guest Ticket</button>
+						<button type="submit" class="btn btn-outline-secondary btn-sm w-100 rounded-pill">Lookup Legacy Ticket</button>
 					</form>
 				</div>
 			</div>

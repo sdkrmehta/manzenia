@@ -8,13 +8,26 @@ const { supportTicketLimiter } = require("../config/security");
 const ApiResponse = require("../utils/apiResponse");
 const env = require("../config/env");
 
+function saveSupportTicketRedirect(req, _res, next) {
+	if ((!req.isAuthenticated || !req.isAuthenticated()) && req.session) {
+		req.session.redirectUrl = "/support#ticket-form";
+	}
+	return next();
+}
+
 // Dedicated Customer Support Center SSR Page (/support)
 router.get("/", wrapAsync(supportController.renderSupportPage));
 
-// Customer Ticket Dashboard & Verified Guest Ticket Access (/support/tickets*)
+// Authenticated Ticket Creation + Customer Ticket Dashboard (/support/tickets*)
 router.get("/tickets", wrapAsync(supportController.renderTicketDashboard));
 router.post("/tickets/lookup", wrapAsync(supportController.lookupGuestTicket));
-router.post("/tickets", supportTicketLimiter, wrapAsync(supportController.createTicket));
+router.post(
+	"/tickets",
+	saveSupportTicketRedirect,
+	isLoggedIn,
+	supportTicketLimiter,
+	wrapAsync(supportController.createTicket),
+);
 router.get("/tickets/:ticketId", wrapAsync(supportController.renderTicketDetail));
 router.post("/tickets/:ticketId/reply", supportTicketLimiter, wrapAsync(supportController.replyToTicket));
 router.post("/tickets/:ticketId/reopen", supportTicketLimiter, wrapAsync(supportController.reopenTicket));

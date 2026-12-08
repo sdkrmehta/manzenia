@@ -200,31 +200,42 @@ class SupportController {
 
 	/**
 	 * POST /support/tickets & POST /support/api/tickets & POST /api/v1/support/tickets
-	 * Create a support ticket for a logged-in customer or guest with verified contact info.
+	 * Create a support ticket strictly for an authenticated, verified customer.
 	 */
 	static async createTicket(req, res, next) {
+		if (!req.isAuthenticated || !req.isAuthenticated() || !req.user) {
+			if (wantsJsonResponse(req)) {
+				return ApiResponse.error(res, "Please log in to create a support ticket.", 401);
+			}
+			if (req.session) {
+				req.session.redirectUrl = "/support#ticket-form";
+			}
+			req.flash("error", "Please log in to create a support ticket.");
+			return res.redirect("/login");
+		}
+		if (req.user.emailVerified === false) {
+			const verifyMsg = "Please verify your email address before creating a support ticket.";
+			if (wantsJsonResponse(req)) {
+				return ApiResponse.error(res, verifyMsg, 403);
+			}
+			req.flash("error", verifyMsg);
+			return res.redirect("/verify-email");
+		}
+
 		try {
-			const { ticket, guestAccessToken } = await SupportTicketService.createTicket(req.body || {}, {
-				user: req.user || null,
+			const { ticket } = await SupportTicketService.createTicket(req.body || {}, {
+				user: req.user,
 				session: req.session || null,
 				sessionKey: SupportChatService.buildSessionKey(req),
 				ipAddress: req.ip,
 			});
-
-			if (guestAccessToken) {
-				storeGuestSessionToken(req, ticket.ticketId, guestAccessToken);
-				if (req.session) {
-					req.session.oneTimeGuestTokens = req.session.oneTimeGuestTokens || {};
-					req.session.oneTimeGuestTokens[ticket.ticketId] = guestAccessToken;
-				}
-			}
 
 			if (wantsJsonResponse(req)) {
 				return ApiResponse.created(
 					res,
 					{
 						ticket,
-						guestAccessToken,
+						guestAccessToken: null,
 						trackingUrl: `/support/tickets/${ticket.ticketId}`,
 					},
 					`Support ticket ${ticket.ticketId} created successfully.`,

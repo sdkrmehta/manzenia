@@ -211,6 +211,10 @@ async function runTests() {
 		new User({ username: "p8cust_b", email: "cust_b@example.com", fullName: "Arjun Rao", role: "traveler", emailVerified: true }),
 		"CustPassB!234",
 	);
+	await User.register(
+		new User({ username: "p8devika", email: "devika.cust@example.com", fullName: "Devika Sen", role: "traveler", emailVerified: true }),
+		"DevikaPass!234",
+	);
 
 	const appServer = http.createServer(app);
 	await new Promise((resolve) => appServer.listen(0, "127.0.0.1", resolve));
@@ -278,51 +282,64 @@ async function runTests() {
 			},
 		});
 
-		const guestTicketRes = await guestClient.request("POST", "/support/api/tickets", {
+		// Unauthenticated visitor cannot generate ticket before login
+		const blockedAnonTicket = await guestClient.request("POST", "/support/api/tickets", {
 			headers: { Origin: baseUrl, "X-CSRF-Token": gCsrf, Accept: "application/json" },
+			body: {
+				subject: "Unauthenticated attempt",
+				description: "Should be blocked prior to login.",
+				guestContact: { fullName: "Devika Sen", email: "devika.cust@example.com" },
+			},
+		});
+		assert.strictEqual(blockedAnonTicket.status, 401);
+
+		// Verified customer logs in first, chats with escalation trigger, then creates urgent ticket
+		const devikaClient = createHttpClient(baseUrl);
+		const dCsrf = await devikaClient.login("p8devika", "DevikaPass!234");
+		await devikaClient.request("POST", "/support/api/chat", {
+			headers: { Origin: baseUrl, "X-CSRF-Token": dCsrf, Accept: "application/json" },
+			body: {
+				message: "My UPI payment was deducted twice and I need human reconciliation!",
+				language: "en",
+				action: "message",
+			},
+		});
+		const custUrgentTicketRes = await devikaClient.request("POST", "/support/api/tickets", {
+			headers: { Origin: baseUrl, "X-CSRF-Token": dCsrf, Accept: "application/json" },
 			body: {
 				subject: "Urgent duplicate UPI debit needs manual reconciliation",
 				description: "Amount debited twice during stay reservation, no booking created.",
 				category: "payment",
 				priority: "urgent",
 				source: "chatbot",
-				guestContact: {
-					fullName: "Devika Sen",
-					email: "devika.guest@example.com",
-					phone: "9811122233",
-				},
 			},
 		});
 		assert.strictEqual(
-			guestTicketRes.status,
+			custUrgentTicketRes.status,
 			201,
-			`Expected 201 on guest ticket create, got ${guestTicketRes.status}: ${JSON.stringify(guestTicketRes.json || guestTicketRes.text)}`,
+			`Expected 201 on logged-in ticket create, got ${custUrgentTicketRes.status}: ${JSON.stringify(custUrgentTicketRes.json || custUrgentTicketRes.text)}`,
 		);
-		const guestTicket = guestTicketRes.json.data.ticket;
-		const guestToken = guestTicketRes.json.data.guestAccessToken;
+		const guestTicket = custUrgentTicketRes.json.data.ticket;
+		assert.strictEqual(custUrgentTicketRes.json.data.guestAccessToken, null);
 
 		const adminNotifDoc = await SupportNotification.findOne({
 			ticket: guestTicket._id,
 			recipientRole: "admin",
 		}).lean();
-		const guestNotifDoc = await SupportNotification.findOne({
+		const customerNotifDoc = await SupportNotification.findOne({
 			ticket: guestTicket._id,
-			recipientRole: "guest",
+			recipientRole: "customer",
 		}).lean();
 		assert(adminNotifDoc && adminNotifDoc.emailDelivery.status === "sent");
 		assert(adminNotifDoc.emailDelivery.attempts >= 2, "Transient 429 must trigger retry and log >= 2 attempts");
-		assert(guestNotifDoc && guestNotifDoc.emailDelivery.status === "sent");
+		assert(customerNotifDoc && customerNotifDoc.emailDelivery.status === "sent");
 
-		// Verify BOTH admin & guest emails arrived at mock Resend and NEVER leaked guestAccessToken
+		// Verify BOTH admin & customer emails arrived at mock Resend
 		const adminEmails = mockResend.sentEmails.filter((e) => e.to === "alerts@example.com");
-		const guestEmails = mockResend.sentEmails.filter((e) => e.to === "devika.guest@example.com");
+		const customerEmails = mockResend.sentEmails.filter((e) => e.to === "devika.cust@example.com");
 		assert(adminEmails.length >= 1);
-		assert(guestEmails.length >= 1);
-		for (const mail of mockResend.sentEmails) {
-			assert(!String(mail.html || "").includes(guestToken), "CSPRNG guestAccessToken must NEVER be logged or leaked in alert emails");
-			assert(!String(mail.text || "").includes(guestToken), "CSPRNG guestAccessToken must NEVER leak in text emails");
-		}
-		pass("Resend automatic retry on 429, dual admin+guest alerts, and zero token leak verified");
+		assert(customerEmails.length >= 1);
+		pass("Resend automatic retry on 429, dual admin+customer alerts, and login gate verified");
 
 		// ------------------------------------------------------------------
 		// 3. Outage Failure Persistence & Manual Admin Email Retry

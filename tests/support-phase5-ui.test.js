@@ -207,6 +207,9 @@ async function runTests() {
 			assert(page.text.includes('id="mzSupportWidgetResetBtn"'));
 			assert(page.text.includes("/css/support-widget.css"));
 			assert(page.text.includes("/js/support-widget.js"));
+			assert(!page.text.includes('id="mzQuickGuestName"'), "Logged-out widget must not show guest ticket creation inputs");
+			assert(!page.text.includes('id="mzQuickGuestEmail"'));
+			assert(page.text.includes("/login?next=%2Fsupport%23ticket-form"), "Logged-out widget must prompt login to create a ticket");
 			assert(page.text.includes('class="ai-floating-dock no-print"'), "Existing AI dock must remain untouched");
 			assert(page.text.includes('href="/support"'), "Navigation/footer must link to /support");
 			assert(!/\bonclick\s*=|\bonsubmit\s*=|\bonchange\s*=/i.test(page.text), "Must respect strict CSP without inline handlers");
@@ -236,6 +239,8 @@ async function runTests() {
 		]) {
 			assert(supportRes.text.includes(marker), `/support HTML must include ${marker}`);
 		}
+		assert(supportRes.text.includes("/login?next=%2Fsupport%23ticket-form"), "/support must require login before rendering ticket creation form");
+		assert(!supportRes.text.includes('name="guestContact[fullName]"'), "Logged-out /support page must not expose guest ticket form");
 		assert(!supportRes.text.includes("AIzaSySupportPhase5TestKey"));
 
 		// Verify nonce attached cleanly to support scripts

@@ -667,24 +667,40 @@
 
 				var subjectEl = document.getElementById("mzQuickTicketSubject");
 				var descEl = document.getElementById("mzQuickTicketDesc");
-				var guestNameEl = document.getElementById("mzQuickGuestName");
-				var guestEmailEl = document.getElementById("mzQuickGuestEmail");
 
 				var body = {
 					subject: subjectEl ? subjectEl.value.trim() : "",
 					description: descEl ? descEl.value.trim() : "",
 					source: "chatbot",
 				};
-				if (guestNameEl && guestEmailEl) {
-					body.guestContact = {
-						fullName: guestNameEl.value.trim(),
-						email: guestEmailEl.value.trim(),
-					};
-				}
 
 				apiJson("POST", "/support/api/tickets", body)
 					.then(function (res) {
 						if (quickSubmitBtn) quickSubmitBtn.disabled = false;
+						if (res.status === 401) {
+							if (quickTicketError) {
+								quickTicketError.textContent = "Please log in to create a support ticket.";
+								quickTicketError.classList.remove("d-none");
+							}
+							if (widgetMessagesEl) {
+								widgetMessagesEl.appendChild(
+									renderMessageNode({
+										role: "assistant",
+										text: "Support tickets can only be generated after logging in to your Manzenia account.",
+										suggestedActions: [
+											{
+												type: "login",
+												label: "Log In to Create Ticket",
+												target: "/login?next=%2Fsupport%23ticket-form",
+											},
+										],
+										timestamp: new Date().toISOString(),
+									})
+								);
+								widgetMessagesEl.scrollTop = widgetMessagesEl.scrollHeight;
+							}
+							return;
+						}
 						if (!res.ok || !res.payload || !res.payload.data || !res.payload.data.ticket) {
 							if (quickTicketError) {
 								quickTicketError.textContent =
@@ -695,16 +711,11 @@
 						}
 						var tData = res.payload.data;
 						var tId = tData.ticket.ticketId;
-						var tok = tData.guestAccessToken;
 						if (ticketDrawer) ticketDrawer.classList.add("d-none");
 						quickTicketForm.reset();
 
 						if (widgetMessagesEl) {
-							var infoMsg =
-								"Support ticket " +
-								tId +
-								" created cleanly." +
-								(tok ? " Save your private Guest Access Token: " + tok : "");
+							var infoMsg = "Support ticket " + tId + " created cleanly.";
 							widgetMessagesEl.appendChild(
 								renderMessageNode({
 									role: "assistant",

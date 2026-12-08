@@ -99,7 +99,11 @@ async function runTests() {
 		supportBookingActionSchema,
 		supportSettingsSchema,
 	} = require("../validators");
-	const { generateTicketId, generateGuestAccessToken } = require("../utils/supportHelpers");
+	const {
+		generateTicketId,
+		generateGuestAccessToken,
+		hashGuestAccessToken,
+	} = require("../utils/supportHelpers");
 
 	try {
 		// 1. Environment config & .env.example validation
@@ -269,6 +273,25 @@ async function runTests() {
 			(err) => err.statusCode === 403,
 		);
 
+		// Reject unauthenticated ticket creation even if guestContact payload is provided
+		await assert.rejects(
+			() =>
+				SupportFoundationService.createTicketRecord(
+					{
+						subject: "Unauthenticated guest ticket attempt",
+						description: "Attempting to create a ticket without logging in.",
+						category: "account_login",
+						priority: "medium",
+						guestContact: {
+							fullName: "Visitor Priya",
+							email: "priya.guest@example.com",
+						},
+					},
+					{ user: null, ipAddress: "10.0.0.2" },
+				),
+			(err) => err.statusCode === 401,
+		);
+
 		const authResult = await SupportFoundationService.createTicketRecord(
 			{
 				subject: "Question about confirmed booking",
@@ -281,41 +304,38 @@ async function runTests() {
 			{ user: customer, ipAddress: "127.0.0.1" },
 		);
 		assert(authResult.ticket.ticketId.startsWith("TKT-"));
+		assert.strictEqual(authResult.ticket.isGuest, false);
 		assert.strictEqual(authResult.guestAccessToken, null);
 		assert.strictEqual(String(authResult.ticket.booking), String(booking._id));
 
-		const guestResult = await SupportFoundationService.createTicketRecord(
-			{
-				subject: "How do I verify my account email?",
-				description: "I did not receive the 6-digit OTP email.",
-				category: "account_login",
-				priority: "medium",
-				language: "en",
-				guestContact: {
-					fullName: "Visitor Priya",
-					email: "priya.guest@example.com",
-					phone: "+91 9876543210",
-				},
-			},
-			{ escalated: true, escalationReason: "OTP delivery issue", ipAddress: "10.0.0.2" },
+		// Verify legacy token hashing + lookup still verify safely for pre-existing legacy DB records
+		const legacyToken = generateGuestAccessToken();
+		const legacyTicketId = generateTicketId();
+		await SupportTicket.create({
+			ticketId: legacyTicketId,
+			isGuest: true,
+			guestContact: { fullName: "Legacy Guest", email: "legacy@example.com" },
+			guestAccessTokenHash: hashGuestAccessToken(legacyToken, legacyTicketId),
+			guestAccessTokenExpiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
+			subject: "Legacy pre-login ticket",
+			description: "Legacy ticket stored prior to authenticated-only creation.",
+			category: "account_login",
+			priority: "medium",
+			status: "awaiting_admin",
+			language: "en",
+		});
+		const validLegacyLookup = await SupportFoundationService.verifyGuestTicketAccess(
+			legacyTicketId,
+			legacyToken,
 		);
-		assert(guestResult.guestAccessToken && guestResult.guestAccessToken.length === 64);
-		assert.strictEqual(guestResult.ticket.isGuest, true);
-		assert.strictEqual(guestResult.ticket.status, "awaiting_admin");
+		assert(validLegacyLookup && validLegacyLookup.ticketId === legacyTicketId);
 		assert.strictEqual(
-			"guestAccessTokenHash" in guestResult.ticket.toJSON(),
+			"guestAccessTokenHash" in validLegacyLookup.toJSON(),
 			false,
 			"guestAccessTokenHash must never serialize in JSON responses",
 		);
-
-		// Guest token verification & cross-ticket isolation
-		const validGuestLookup = await SupportFoundationService.verifyGuestTicketAccess(
-			guestResult.ticket.ticketId,
-			guestResult.guestAccessToken,
-		);
-		assert(validGuestLookup && validGuestLookup.ticketId === guestResult.ticket.ticketId);
 		const badTokenLookup = await SupportFoundationService.verifyGuestTicketAccess(
-			guestResult.ticket.ticketId,
+			legacyTicketId,
 			generateGuestAccessToken(),
 		);
 		assert.strictEqual(badTokenLookup, null);
@@ -439,10 +459,10 @@ async function runTests() {
 			recipientEmail: admin.email,
 			eventType: "ticket_escalated",
 			priority: "high",
-			title: "Escalated Guest Ticket",
-			message: `Ticket ${guestResult.ticket.ticketId} requires admin attention.`,
-			link: `/admin/support/tickets/${guestResult.ticket.ticketId}`,
-			ticket: guestResult.ticket._id,
+			title: "Escalated Support Ticket",
+			message: `Ticket ${authResult.ticket.ticketId} requires admin attention.`,
+			link: `/admin/support/tickets/${authResult.ticket.ticketId}`,
+			ticket: authResult.ticket._id,
 			emailDelivery: { enabled: true, status: "pending" },
 		});
 		assert.strictEqual(notif.isRead, false);
@@ -452,7 +472,7 @@ async function runTests() {
 			actorRole: "admin",
 			action: "ticket.secret_check",
 			targetType: "ticket",
-			targetId: guestResult.ticket.ticketId,
+			targetId: authResult.ticket.ticketId,
 			metadata: {
 				apiKey: "AIzaSecret1234567890",
 				password: "MySecretPassword1",

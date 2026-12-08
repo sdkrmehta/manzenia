@@ -33,6 +33,7 @@ const URGENT_ESCALATION_RX =
 const ACTION_LABEL_MAP = {
 	en: {
 		"/login": "Sign In to Account",
+		"/login?next=%2Fsupport%23ticket-form": "Log In to Create Ticket",
 		"/signup": "Create Account",
 		"/verify-email": "Verify Email OTP",
 		"/bookings": "View My Bookings",
@@ -50,6 +51,7 @@ const ACTION_LABEL_MAP = {
 	},
 	hi: {
 		"/login": "खाते में लॉगिन करें",
+		"/login?next=%2Fsupport%23ticket-form": "टिकट बनाने के लिए लॉगिन करें",
 		"/signup": "नया खाता बनाएं",
 		"/verify-email": "ईमेल OTP सत्यापित करें",
 		"/bookings": "मेरी बुकिंग देखें",
@@ -198,7 +200,14 @@ function classifyDeterministicMeta(message = "") {
 	};
 }
 
-function buildSuggestedActions({ navTargets = [], citedArticles = [], needsEscalation = false, requiresAuth = false, language = "en" }) {
+function buildSuggestedActions({
+	navTargets = [],
+	citedArticles = [],
+	needsEscalation = false,
+	requiresAuth = false,
+	isAuthenticated = false,
+	language = "en",
+}) {
 	const actions = [];
 	const seenTargets = new Set();
 	const pushAction = (type, target, customLabel = "") => {
@@ -213,7 +222,12 @@ function buildSuggestedActions({ navTargets = [], citedArticles = [], needsEscal
 		});
 	};
 
-	if (requiresAuth) {
+	const wantsTicketCta = Boolean(
+		needsEscalation || navTargets.some((t) => typeof t === "string" && t.includes("ticket")),
+	);
+	if (!isAuthenticated && (requiresAuth || wantsTicketCta)) {
+		pushAction("login", "/login?next=%2Fsupport%23ticket-form");
+	} else if (requiresAuth) {
 		pushAction("login", "/login");
 	}
 	for (const art of citedArticles) {
@@ -222,10 +236,17 @@ function buildSuggestedActions({ navTargets = [], citedArticles = [], needsEscal
 		}
 	}
 	for (const t of navTargets) {
+		if (!isAuthenticated && typeof t === "string" && t.includes("ticket")) {
+			continue;
+		}
 		pushAction(t.includes("ticket") ? "ticket" : "navigate", t);
 	}
 	if (needsEscalation) {
-		pushAction("ticket", "/support#ticket-form");
+		if (isAuthenticated) {
+			pushAction("ticket", "/support#ticket-form");
+		} else {
+			pushAction("login", "/login?next=%2Fsupport%23ticket-form");
+		}
 	}
 	return actions.slice(0, 4);
 }
@@ -300,6 +321,7 @@ class SupportChatService {
 
 		return {
 			conversationId: conversation ? String(conversation._id) : null,
+			isAuthenticated: Boolean(user && user._id),
 			preferredLanguage: lang,
 			status: conversation ? conversation.status : "active",
 			messages: conversation ? conversation.messages : [],
@@ -488,6 +510,9 @@ class SupportChatService {
 			}
 			if (meta.needsEscalation) {
 				bodyParts.push(copy.adminRequiredNotice);
+				if (!isAuthenticated && copy.loginRequiredForTicketNote) {
+					bodyParts.push(copy.loginRequiredForTicketNote);
+				}
 			}
 
 			return {
@@ -509,16 +534,20 @@ class SupportChatService {
 				followUpQuestions: isAuthenticated
 					? []
 					: copy.suggestedPrompts.slice(0, 2),
-				collectFields: meta.needsEscalation
-					? ["fullName", "email", "issueSummary"]
+				collectFields: isAuthenticated && meta.needsEscalation
+					? ["bookingReference", "issueSummary"]
 					: [],
 				reply: bodyParts.join("\n\n"),
 			};
 		}
 
-		const fallbackText = meta.needsEscalation
+		const fallbackBase = meta.needsEscalation
 			? `${prefixNotice}${copy.adminRequiredNotice}`
 			: `${prefixNotice}${copy.noKbMatchFallback}`;
+		const fallbackText =
+			!isAuthenticated && copy.loginRequiredForTicketNote
+				? `${fallbackBase}\n\n${copy.loginRequiredForTicketNote}`
+				: fallbackBase;
 
 		return {
 			intent: meta.intent,
@@ -531,11 +560,13 @@ class SupportChatService {
 			suggestedCategory: meta.suggestedCategory,
 			suggestedPriority: meta.suggestedPriority,
 			citedArticles: [],
-			navTargets: Array.from(new Set([...meta.navTargets, "/support#ticket-form"])),
+			navTargets: isAuthenticated
+				? Array.from(new Set([...meta.navTargets, "/support#ticket-form"]))
+				: Array.from(new Set([...meta.navTargets, "/login?next=%2Fsupport%23ticket-form"])),
 			followUpQuestions: [],
 			collectFields: isAuthenticated
 				? ["bookingReference", "issueSummary"]
-				: ["fullName", "email", "issueSummary"],
+				: [],
 			reply: fallbackText,
 		};
 	}
@@ -753,16 +784,19 @@ class SupportChatService {
 					isOfficialPolicy: Boolean(k.isOfficialPolicy),
 				})),
 				suggestedActions: buildSuggestedActions({
-					navTargets: ["/support#ticket-form", "/support/tickets"],
+					navTargets: isAuthenticated ? ["/support#ticket-form", "/support/tickets"] : ["/login?next=%2Fsupport%23ticket-form"],
 					citedArticles: topKb,
 					needsEscalation: true,
+					requiresAuth: !isAuthenticated,
+					isAuthenticated,
 					language: targetLanguage,
 				}),
 				followUpQuestions: [],
-				collectFields: isAuthenticated
-					? ["issueSummary"]
-					: ["fullName", "email", "issueSummary"],
-				reply: `${disabledMsg}${faqHint}`,
+				collectFields: isAuthenticated ? ["issueSummary"] : [],
+				reply:
+					!isAuthenticated && copy.loginRequiredForTicketNote
+						? `${disabledMsg}${faqHint}\n\n${copy.loginRequiredForTicketNote}`
+						: `${disabledMsg}${faqHint}`,
 			};
 			responseSource = "system";
 		} else {
@@ -782,7 +816,8 @@ class SupportChatService {
 					citedArticles: [],
 					suggestedActions: buildSuggestedActions({
 						requiresAuth: true,
-						navTargets: ["/login", "/support#ticket-form"],
+						isAuthenticated: false,
+						navTargets: ["/login"],
 						language: targetLanguage,
 					}),
 					followUpQuestions: [],
@@ -850,6 +885,7 @@ class SupportChatService {
 					suggestedActions: buildSuggestedActions({
 						navTargets: bookingSummary.navTargets,
 						needsEscalation: bookingSummary.needsEscalation,
+						isAuthenticated: true,
 						language: targetLanguage,
 					}),
 					followUpQuestions: [],
@@ -911,7 +947,10 @@ class SupportChatService {
 							ai.confidence < threshold,
 					);
 
-					const finalReply = sensitiveWarning ? `${sensitiveWarning}\n\n${ai.reply}` : ai.reply;
+					let finalReply = sensitiveWarning ? `${sensitiveWarning}\n\n${ai.reply}` : ai.reply;
+					if (!isAuthenticated && needsEscalation && copy.loginRequiredForTicketNote && !finalReply.includes("/login")) {
+						finalReply = `${finalReply}\n\n${copy.loginRequiredForTicketNote}`;
+					}
 					const finalNavTargets = Array.from(
 						new Set([...(ai.navigationTargets || []), ...deterministicMeta.navTargets]),
 					);
@@ -941,12 +980,20 @@ class SupportChatService {
 							navTargets: finalNavTargets,
 							citedArticles,
 							needsEscalation,
+							requiresAuth: !isAuthenticated && needsEscalation,
+							isAuthenticated,
 							language: targetLanguage,
 						}),
 						followUpQuestions: ai.followUpQuestions || [],
-						collectFields: needsEscalation
-							? Array.from(new Set([...(ai.collectFields || []), "issueSummary"]))
-							: [],
+						collectFields:
+							isAuthenticated && needsEscalation
+								? Array.from(
+										new Set([
+											...(ai.collectFields || []).filter((f) => f !== "fullName" && f !== "email"),
+											"issueSummary",
+										]),
+									)
+								: [],
 						reply: finalReply,
 					};
 					responseSource = "gemini";
@@ -977,6 +1024,8 @@ class SupportChatService {
 							navTargets: fallback.navTargets,
 							citedArticles: fallback.citedArticles,
 							needsEscalation: fallback.needsEscalation,
+							requiresAuth: !isAuthenticated && fallback.needsEscalation,
+							isAuthenticated,
 							language: targetLanguage,
 						}),
 						followUpQuestions: fallback.followUpQuestions,
@@ -1048,6 +1097,7 @@ class SupportChatService {
 
 		return {
 			conversationId: String(conversation._id),
+			isAuthenticated,
 			preferredLanguage: conversation.preferredLanguage,
 			detectedLanguage: targetLanguage,
 			isMixedLanguage: langAnalysis.isMixedLanguage,

@@ -228,7 +228,7 @@ class SupportTicketService {
 	}
 
 	/**
-	 * Create a support ticket for an authenticated customer or guest.
+	 * Create a support ticket strictly for an authenticated, verified customer.
 	 * Booking-linked tickets automatically assign to the actual property host for normal resolution.
 	 */
 	static async createTicket(
@@ -244,6 +244,12 @@ class SupportTicketService {
 		} = {},
 	) {
 		const isAuthenticated = Boolean(user && user._id && mongoose.Types.ObjectId.isValid(user._id));
+		if (!isAuthenticated) {
+			throw AppError.unauthorized("Please log in to create a support ticket.");
+		}
+		if (user.emailVerified === false) {
+			throw AppError.forbidden("Please verify your email address before creating a support ticket.");
+		}
 
 		let linkedConversation = null;
 		const candidateConvId =
@@ -255,7 +261,7 @@ class SupportTicketService {
 			const conv = await SupportConversation.findById(candidateConvId);
 			if (conv) {
 				const ownerMatches =
-					(isAuthenticated && conv.user && String(conv.user) === String(user._id)) ||
+					(conv.user && String(conv.user) === String(user._id)) ||
 					(!conv.user && sessionKey && conv.sessionKey === sessionKey);
 				if (ownerMatches) {
 					linkedConversation = conv;
@@ -264,16 +270,7 @@ class SupportTicketService {
 		}
 
 		const normalizedPayload = { ...payload };
-		if (
-			!normalizedPayload.guestContact &&
-			(payload.guestName !== undefined || payload.guestEmail !== undefined || payload.guestPhone !== undefined)
-		) {
-			normalizedPayload.guestContact = {
-				fullName: String(payload.guestName || "").trim(),
-				email: String(payload.guestEmail || "").trim(),
-				phone: String(payload.guestPhone || "").trim(),
-			};
-		}
+		delete normalizedPayload.guestContact;
 		delete normalizedPayload.guestName;
 		delete normalizedPayload.guestEmail;
 		delete normalizedPayload.guestPhone;

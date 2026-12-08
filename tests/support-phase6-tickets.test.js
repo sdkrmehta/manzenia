@@ -161,6 +161,10 @@ async function runTests() {
 		new User({ username: "customerb", email: "cb@manzenia.test", fullName: "Bob Traveler", role: "traveler", emailVerified: true }),
 		"CustPassB!234",
 	);
+	await User.register(
+		new User({ username: "customerc", email: "cc@manzenia.test", fullName: "Ravi Kumar", role: "traveler", emailVerified: true }),
+		"CustPassC!234",
+	);
 
 	const stay = await Listing.create({
 		title: "Lotus Hill Villa",
@@ -204,25 +208,25 @@ async function runTests() {
 
 	try {
 		// ------------------------------------------------------------------
-		// 1. Guest Chat Escalation -> Ticket Creation, CSPRNG Token & Privacy
+		// 1. Login-Required Ticket Generation & Post-Login Chatbot Escalation
 		// ------------------------------------------------------------------
 		const guest1 = createHttpClient(baseUrl);
 		const g1Csrf = await guest1.fetchCsrf("/support");
 
-		// Reject guest ticket lacking verified guestContact
-		const invalidGuestTkt = await guest1.request("POST", "/support/api/tickets", {
-			headers: { Origin: baseUrl, "X-CSRF-Token": g1Csrf, Accept: "application/json" },
-			body: { subject: "Missing contact", description: "Need help with account." },
-		});
-		assert.strictEqual(invalidGuestTkt.status, 400);
-
-		// Start chat first, then escalate into a ticket via API (chatbot source)
-		await guest1.request("POST", "/support/api/chat", {
+		// Unauthenticated visitor may chat cleanly, and escalation guidance prompts login first
+		const anonChatRes = await guest1.request("POST", "/support/api/chat", {
 			headers: { Origin: baseUrl, "X-CSRF-Token": g1Csrf, Accept: "application/json" },
 			body: { message: "I need human help with double billing!", language: "en", action: "message" },
 		});
+		assert.strictEqual(anonChatRes.status, 200);
+		assert.strictEqual(anonChatRes.json.data.needsEscalation, true);
+		assert(
+			anonChatRes.json.data.suggestedActions.some((a) => String(a.target || "").startsWith("/login")),
+			"Anonymous escalation guidance must direct user to log in before ticket generation",
+		);
 
-		const createGuestRes = await guest1.request("POST", "/support/api/tickets", {
+		// Unauthenticated users MUST be blocked from generating support tickets via API and SSR
+		const unauthApiRes = await guest1.request("POST", "/support/api/tickets", {
 			headers: { Origin: baseUrl, "X-CSRF-Token": g1Csrf, Accept: "application/json" },
 			body: {
 				subject: "Payment deducted twice during checkout",
@@ -237,57 +241,106 @@ async function runTests() {
 				},
 			},
 		});
-		assert.strictEqual(createGuestRes.status, 201);
-		const guestTicket = createGuestRes.json.data.ticket;
-		const guestToken = createGuestRes.json.data.guestAccessToken;
-		assert(/^TKT-\d{8}-[A-Z0-9]{6,}$/.test(guestTicket.ticketId));
-		assert(typeof guestToken === "string" && guestToken.length >= 64, "High-entropy CSPRNG guest token must be returned once");
-		assert.strictEqual(guestTicket.escalated, true);
+		assert.strictEqual(unauthApiRes.status, 401, "POST /support/api/tickets must reject anonymous users with 401");
+
+		const unauthV1Res = await guest1.request("POST", "/api/v1/support/tickets", {
+			headers: { Origin: baseUrl, "X-CSRF-Token": g1Csrf, Accept: "application/json" },
+			body: {
+				subject: "Unauthorized ticket attempt",
+				description: "Should require login before ticket creation.",
+			},
+		});
+		assert.strictEqual(unauthV1Res.status, 401, "POST /api/v1/support/tickets must reject anonymous users with 401");
+
+		const unauthSsrRes = await guest1.request("POST", "/support/tickets", {
+			headers: { Origin: baseUrl },
+			body: new URLSearchParams({
+				_csrf: g1Csrf,
+				subject: "SSR guest attempt",
+				description: "Attempting SSR ticket post before login.",
+			}),
+		});
+		assert.strictEqual(unauthSsrRes.status, 302);
+		assert(String(unauthSsrRes.headers.location || "").includes("/login"), "Unauthenticated SSR ticket POST must redirect to /login");
+
+		// Verify /login?next=%2Fsupport%23ticket-form preserves destination right back to ticket form after login
+		const redirectClient = createHttpClient(baseUrl);
+		const loginNextCsrf = await redirectClient.fetchCsrf("/login?next=%2Fsupport%23ticket-form");
+		const loginNextRes = await redirectClient.request("POST", "/login", {
+			headers: { Origin: baseUrl },
+			body: new URLSearchParams({
+				_csrf: loginNextCsrf,
+				username: "customerc",
+				password: "CustPassC!234",
+			}),
+		});
+		assert.strictEqual(loginNextRes.status, 302);
+		assert.strictEqual(loginNextRes.headers.location, "/support#ticket-form", "Login must return user cleanly to /support#ticket-form");
+		const custCCsrf = await redirectClient.fetchCsrf("/support");
+
+		// Logged-in customer chats and escalates into a ticket via API (chatbot source)
+		await redirectClient.request("POST", "/support/api/chat", {
+			headers: { Origin: baseUrl, "X-CSRF-Token": custCCsrf, Accept: "application/json" },
+			body: { message: "I need human help with double billing!", language: "en", action: "message" },
+		});
+
+		const createChatTicketRes = await redirectClient.request("POST", "/support/api/tickets", {
+			headers: { Origin: baseUrl, "X-CSRF-Token": custCCsrf, Accept: "application/json" },
+			body: {
+				subject: "Payment deducted twice during checkout",
+				description: "My UPI payment debited twice cleanly; need refund reconciliation.",
+				category: "payment",
+				priority: "urgent",
+				source: "chatbot",
+			},
+		});
+		assert.strictEqual(createChatTicketRes.status, 201);
+		const custChatTicket = createChatTicketRes.json.data.ticket;
+		assert(/^TKT-\d{8}-[A-Z0-9]{6,}$/.test(custChatTicket.ticketId));
+		assert.strictEqual(custChatTicket.isGuest, false);
+		assert.strictEqual(createChatTicketRes.json.data.guestAccessToken, null);
+		assert.strictEqual(custChatTicket.escalated, true);
 
 		// Linked conversation marked escalated
-		const linkedConv = await SupportConversation.findOne({ linkedTicket: guestTicket._id }).lean();
+		const linkedConv = await SupportConversation.findOne({ linkedTicket: custChatTicket._id }).lean();
 		assert(linkedConv && linkedConv.status === "escalated");
 
 		// Admin dashboard notification generated cleanly
-		const adminAlert = await SupportNotification.findOne({ ticket: guestTicket._id, recipientRole: "admin" }).lean();
+		const adminAlert = await SupportNotification.findOne({ ticket: custChatTicket._id, recipientRole: "admin" }).lean();
 		assert(adminAlert && adminAlert.eventType === "urgent_ticket");
-		pass("Guest chatbot ticket creation generates CSPRNG token, links conversation, and alerts admins");
+		pass("Unauthenticated ticket creation blocked (401/302); post-login ticket generation & chatbot link verified");
 
-		// Separate anonymous visitor cannot enumerate TKT- ID without valid token
+		// Separate anonymous visitor or non-owner cannot access ticket without authorization
 		const snooper = createHttpClient(baseUrl);
-		const snooperNoTok = await snooper.request("GET", `/support/api/tickets/${guestTicket.ticketId}`);
-		assert.strictEqual(snooperNoTok.status, 403, "Ticket ID without token must return 403");
+		const snooperNoAuth = await snooper.request("GET", `/support/api/tickets/${custChatTicket.ticketId}`);
+		assert.strictEqual(snooperNoAuth.status, 403, "Ticket access without login must return 403");
 
-		const snooperWrongTok = await snooper.request("GET", `/support/api/tickets/${guestTicket.ticketId}`, {
+		const snooperWrongTok = await snooper.request("GET", `/support/api/tickets/${custChatTicket.ticketId}`, {
 			headers: { "X-Support-Token": "0".repeat(64) },
 		});
-		assert.strictEqual(snooperWrongTok.status, 403, "Wrong token must return 403");
+		assert.strictEqual(snooperWrongTok.status, 403, "Wrong token on user-owned ticket must return 403");
 
-		const snooperSsrNoTok = await snooper.request("GET", `/support/tickets/${guestTicket.ticketId}`);
-		assert.strictEqual(snooperSsrNoTok.status, 403);
+		const snooperSsr = await snooper.request("GET", `/support/tickets/${custChatTicket.ticketId}`);
+		assert.strictEqual(snooperSsr.status, 403);
 
-		// Valid X-Support-Token allows access & guest lookup form verifies + opens SSR detail
-		const validTokenApi = await snooper.request("GET", `/support/api/tickets/${guestTicket.ticketId}`, {
-			headers: { "X-Support-Token": guestToken },
-		});
-		assert.strictEqual(validTokenApi.status, 200);
-		assert.strictEqual(validTokenApi.json.data.ticket.ticketId, guestTicket.ticketId);
-
+		// Invalid guest lookup fails cleanly without revealing ticket details
 		const snooperCsrf = await snooper.fetchCsrf("/support/tickets");
-		const lookupRes = await snooper.request("POST", "/support/tickets/lookup", {
+		const badLookupRes = await snooper.request("POST", "/support/tickets/lookup", {
 			headers: { Origin: baseUrl },
 			body: new URLSearchParams({
 				_csrf: snooperCsrf,
-				ticketId: guestTicket.ticketId,
-				token: guestToken,
+				ticketId: custChatTicket.ticketId,
+				token: "0".repeat(64),
 			}),
 		});
-		assert.strictEqual(lookupRes.status, 302);
-		assert.strictEqual(lookupRes.headers.location, `/support/tickets/${guestTicket.ticketId}`);
-		const guestDetailSsr = await snooper.request("GET", lookupRes.headers.location);
-		assert.strictEqual(guestDetailSsr.status, 200);
-		assert(guestDetailSsr.text.includes("Payment deducted twice during checkout"));
-		pass("High-entropy CSPRNG guest ticket access control and lookup verification enforced");
+		assert.strictEqual(badLookupRes.status, 302);
+		assert.strictEqual(badLookupRes.headers.location, "/support/tickets");
+
+		// Verified ticket owner opens SSR detail cleanly
+		const ownerDetailSsr = await redirectClient.request("GET", `/support/tickets/${custChatTicket.ticketId}`);
+		assert.strictEqual(ownerDetailSsr.status, 200);
+		assert(ownerDetailSsr.text.includes("Payment deducted twice during checkout"));
+		pass("Strict customer ownership and lookup isolation enforced on logged-in tickets");
 
 		// ------------------------------------------------------------------
 		// 2. Customer Authenticated Tickets & Cross-User Isolation
@@ -333,7 +386,7 @@ async function runTests() {
 		const listASsr = await clientA.request("GET", "/support/tickets");
 		assert.strictEqual(listASsr.status, 200);
 		assert(listASsr.text.includes(custTicketId));
-		assert(!listASsr.text.includes(guestTicket.ticketId));
+		assert(!listASsr.text.includes(custChatTicket.ticketId));
 
 		// Customer B cannot read, reply to, or reopen Customer A's ticket
 		const bReadA = await clientB.request("GET", `/support/api/tickets/${custTicketId}`);
@@ -519,45 +572,37 @@ async function runTests() {
 		pass("Full customer reply, host resolve, reopen, escalation, admin intervention & audit logs verified");
 
 		// ------------------------------------------------------------------
-		// 4. SSR Guest One-Time Token Display, Rate Limiter & CSP/AI Isolation
+		// 4. Logged-In Ticket Rate Limiter, Unauthenticated Guard & CSP/AI Isolation
 		// ------------------------------------------------------------------
-		const freshGuest = createHttpClient(baseUrl);
-		const fgCsrf = await freshGuest.fetchCsrf("/support");
-		const guestSsrCreate = await freshGuest.request("POST", "/support/tickets", {
+		const freshVisitor = createHttpClient(baseUrl);
+		const fvCsrf = await freshVisitor.fetchCsrf("/support");
+		const unauthTicketSsr = await freshVisitor.request("POST", "/support/tickets", {
 			headers: { Origin: baseUrl },
 			body: new URLSearchParams({
-				_csrf: fgCsrf,
+				_csrf: fvCsrf,
 				source: "support_page",
 				category: "technical_problem",
 				priority: "low",
 				subject: "Image upload guidance",
 				description: "Checking gallery format instructions.",
-				"guestContact[fullName]": "Meera Nair",
-				"guestContact[email]": "meera@example.com",
 			}),
 		});
-		assert.strictEqual(guestSsrCreate.status, 302);
-		const firstView = await freshGuest.request("GET", guestSsrCreate.headers.location);
-		assert.strictEqual(firstView.status, 200);
-		assert(firstView.text.includes("Save Your Private Guest Access Token"));
-		const secondView = await freshGuest.request("GET", guestSsrCreate.headers.location);
-		assert.strictEqual(secondView.status, 200);
-		assert(!secondView.text.includes("Save Your Private Guest Access Token"), "One-time token banner must vanish after first display");
+		assert.strictEqual(unauthTicketSsr.status, 302);
+		assert(String(unauthTicketSsr.headers.location || "").includes("/login"));
 
-		// Ticket rate limiter test
+		// Ticket rate limiter test (authenticated customer)
 		let hit429 = false;
-		for (let i = 0; i < 5; i++) {
-			const rlRes = await freshGuest.request("POST", "/support/api/tickets", {
+		for (let i = 0; i < 6; i++) {
+			const rlRes = await clientB.request("POST", "/support/api/tickets", {
 				headers: {
 					Origin: baseUrl,
-					"X-CSRF-Token": fgCsrf,
+					"X-CSRF-Token": csrfB,
 					Accept: "application/json",
 					"X-Test-Rate-Limit": "1",
 				},
 				body: {
 					subject: `Rate limit burst ${i}`,
 					description: "Testing rate limit bucket isolation.",
-					guestContact: { fullName: "Burst Guest", email: "burst@example.com" },
 				},
 			});
 			if (rlRes.status === 429) {
@@ -568,6 +613,8 @@ async function runTests() {
 		assert.strictEqual(hit429, true, "supportTicketLimiter must enforce 429 on bursts");
 
 		for (const rel of [
+			"views/includes/support-widget.ejs",
+			"views/support/index.ejs",
 			"views/support/tickets.ejs",
 			"views/support/ticket-detail.ejs",
 			"views/admin/support/tickets.ejs",
@@ -581,7 +628,7 @@ async function runTests() {
 		assert.strictEqual(recRes.status, 200);
 		const astRes = await clientA.request("GET", "/assistant");
 		assert.strictEqual(astRes.status, 200);
-		pass("One-time guest token UX, ticket rate limiter, CSP hygiene, and AI isolation verified");
+		pass("Login-gated ticket submission, rate limiter, CSP hygiene, and AI isolation verified");
 
 		console.log("\n------------------------------------------------------------------------");
 		console.log(`Phase 6 Support Tickets & Admin Console Summary: ${passed} passed, 0 failed`);

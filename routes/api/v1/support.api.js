@@ -6,12 +6,25 @@ const { supportChatLimiter, supportTicketLimiter } = require("../../../config/se
 const { validateSupportChatMessage } = require("../../../middleware/validation.middleware");
 const ApiResponse = require("../../../utils/apiResponse");
 
-function requireSupportAuthJson(req, res, next) {
-	if (req.isAuthenticated && req.isAuthenticated() && req.user) {
+function requireVerifiedSupportUser(unauthMessage = "Please log in to access customer support.") {
+	return function supportAuthGuard(req, res, next) {
+		if (!req.isAuthenticated || !req.isAuthenticated() || !req.user) {
+			return ApiResponse.error(res, unauthMessage, 401);
+		}
+		if (req.user.emailVerified === false) {
+			return ApiResponse.error(
+				res,
+				"Please verify your email address before accessing customer support.",
+				403,
+			);
+		}
 		return next();
-	}
-	return ApiResponse.error(res, "Please log in to list your support tickets.", 401);
+	};
 }
+
+const requireSupportAuthJson = requireVerifiedSupportUser(
+	"Please log in to list your support tickets.",
+);
 
 /**
  * Customer Support Public API Routes (/api/v1/support/* & /support/api/*)
@@ -28,8 +41,13 @@ router.post(
 );
 router.post("/chat/reset", wrapAsync(supportController.postChatReset));
 
-// Support Ticket Lifecycle APIs (Customer + Guest CSPRNG Access Token)
-router.post("/tickets", supportTicketLimiter, wrapAsync(supportController.createTicket));
+// Support Ticket Lifecycle APIs (Authenticated Customer Ticket Creation)
+router.post(
+	"/tickets",
+	requireVerifiedSupportUser("Please log in to create a support ticket."),
+	supportTicketLimiter,
+	wrapAsync(supportController.createTicket),
+);
 router.get("/tickets", requireSupportAuthJson, wrapAsync(supportController.listTicketsApi));
 router.get("/tickets/:ticketId", wrapAsync(supportController.getTicketDetailApi));
 router.post(

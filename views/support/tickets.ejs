@@ -18,9 +18,15 @@
 			<a href="/support" class="btn btn-outline-secondary btn-sm rounded-pill px-3">
 				<i class="fa-solid fa-headset me-1"></i> Support Center
 			</a>
-			<a href="/support#ticket-form" class="btn btn-forest btn-sm rounded-pill px-3">
-				<i class="fa-solid fa-plus me-1"></i> New Support Ticket
-			</a>
+			<% if (currUser) { %>
+				<a href="/support#ticket-form" class="btn btn-forest btn-sm rounded-pill px-3">
+					<i class="fa-solid fa-plus me-1"></i> New Support Ticket
+				</a>
+			<% } else { %>
+				<a href="/login?next=%2Fsupport%23ticket-form" class="btn btn-forest btn-sm rounded-pill px-3">
+					<i class="fa-solid fa-right-to-bracket me-1"></i> Log In to Create Ticket
+				</a>
+			<% } %>
 		</div>
 	</div>
 
@@ -210,27 +216,27 @@
 			<% } else { %>
 				<div class="card border-0 shadow-sm rounded-4 p-4 p-md-5 text-center">
 					<i class="fa-solid fa-user-lock fa-2x text-forest mb-3"></i>
-					<h2 class="h4 fw-bold text-dark mb-2">Sign in to view all your support tickets</h2>
+					<h2 class="h4 fw-bold text-dark mb-2">Sign in to create or view your support tickets</h2>
 					<p class="small text-muted mb-4">
-						Customer support tickets, booking queries, and refund requests are strictly protected per verified account. Sign in to inspect all your cases, or use the secure Guest Ticket Lookup form on the right.
+						Customer support tickets, booking queries, and refund requests are generated only for signed-in verified accounts. Log in to create a ticket or manage your active cases.
 					</p>
 					<div class="d-flex flex-wrap justify-content-center gap-2">
-						<a href="/login" class="btn btn-forest rounded-pill px-4">Sign In to Account</a>
-						<a href="/support#ticket-form" class="btn btn-forest-outline rounded-pill px-4">Create General / Guest Ticket</a>
+						<a href="/login?next=%2Fsupport%23ticket-form" class="btn btn-forest rounded-pill px-4">Sign In to Create Ticket</a>
+						<a href="/signup" class="btn btn-forest-outline rounded-pill px-4">Create Account</a>
 					</div>
 				</div>
 			<% } %>
 		</div>
 
-		<!-- Guest Token Verification Lookup Column -->
+		<!-- Legacy Token Verification Lookup Column -->
 		<div class="col-12 col-lg-4">
 			<div class="card border-0 shadow-sm rounded-4">
 				<div class="card-header bg-white border-bottom py-3 px-4 fw-bold text-dark small text-uppercase">
-					<i class="fa-solid fa-key me-1 text-warning"></i> Secure Guest Ticket Lookup
+					<i class="fa-solid fa-key me-1 text-warning"></i> Legacy Token Ticket Lookup
 				</div>
 				<div class="card-body p-4">
 					<p class="small text-muted mb-3">
-						Submitted a support enquiry without signing in? Enter both your <strong>Ticket ID</strong> and the <strong>Access Token</strong> provided upon creation.
+						Have a legacy support ticket token created previously? Enter your <strong>Ticket ID</strong> and <strong>Access Token</strong> to open it. New tickets require logging in first.
 					</p>
 					<form action="/support/tickets/lookup" method="POST">
 						<input type="hidden" name="_csrf" value="<%= csrfToken %>">
@@ -239,7 +245,7 @@
 							<input type="text" id="lookupTicketId" name="ticketId" class="form-control" required placeholder="TKT-YYYYMMDD-XXXXXX">
 						</div>
 						<div class="mb-3">
-							<label for="lookupGuestToken" class="form-label small fw-semibold">Guest Access Token</label>
+							<label for="lookupGuestToken" class="form-label small fw-semibold">Legacy Access Token</label>
 							<input type="password" id="lookupGuestToken" name="token" class="form-control" required minlength="32" placeholder="Paste your 64-char secret access token">
 						</div>
 						<button type="submit" class="btn btn-forest w-100 rounded-pill">
