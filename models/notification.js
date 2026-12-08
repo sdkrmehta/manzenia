@@ -24,6 +24,7 @@ const notificationSchema = new Schema(
 				"new_message",
 				"new_review",
 				"host_reply",
+				"support_ticket",
 				"system_alert",
 			],
 			required: true,

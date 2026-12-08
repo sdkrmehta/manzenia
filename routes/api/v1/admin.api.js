@@ -42,11 +42,16 @@ router.get("/support/settings", wrapAsync(supportAdminController.apiGetSettings)
 router.patch("/support/settings", wrapAsync(supportAdminController.updateSettings));
 router.patch("/support/settings/toggle-chatbot", wrapAsync(supportAdminController.toggleChatbotEnabled));
 
-// Customer Support Ticket Management API (Phase 6)
+// Customer Support Ticket Management API (Phase 6 & Host/Admin Authority)
 router.get("/support/tickets", wrapAsync(supportAdminController.apiListTickets));
+router.post("/support/tickets/check-sla", wrapAsync(supportAdminController.runSlaEscalationCheck));
 router.get("/support/tickets/:ticketId", wrapAsync(supportAdminController.apiGetTicket));
 router.patch("/support/tickets/:ticketId", wrapAsync(supportAdminController.updateTicket));
 router.post("/support/tickets/:ticketId/reply", wrapAsync(supportAdminController.replyToTicket));
+router.post("/support/tickets/:ticketId/intervene", wrapAsync(supportAdminController.interveneTicket));
+
+// Immutable Administrator Intervention Audit Trail API (Read-Only)
+router.get("/support/interventions", wrapAsync(supportAdminController.apiListInterventions));
 
 // Customer Support Booking Requests Review API (Phase 7)
 router.get("/support/requests", wrapAsync(supportAdminController.apiListBookingRequests));

@@ -46,11 +46,16 @@ router.get("/support/settings", wrapAsync(supportAdminController.renderSettings)
 router.post("/support/settings/toggle-chatbot", wrapAsync(supportAdminController.toggleChatbotEnabled));
 router.post("/support/settings", wrapAsync(supportAdminController.updateSettings));
 
-// Customer Support Ticket Management Console (Phase 6)
+// Customer Support Ticket Management Console (Phase 6 & Host/Admin Authority)
 router.get("/support/tickets", wrapAsync(supportAdminController.renderTicketList));
+router.post("/support/tickets/check-sla", wrapAsync(supportAdminController.runSlaEscalationCheck));
 router.get("/support/tickets/:ticketId", wrapAsync(supportAdminController.renderTicketDetail));
 router.post("/support/tickets/:ticketId/update", wrapAsync(supportAdminController.updateTicket));
 router.post("/support/tickets/:ticketId/reply", wrapAsync(supportAdminController.replyToTicket));
+router.post("/support/tickets/:ticketId/intervene", wrapAsync(supportAdminController.interveneTicket));
+
+// Immutable Administrator Intervention Audit Trail Ledger
+router.get("/support/interventions", wrapAsync(supportAdminController.renderInterventions));
 
 // Customer Support Booking Requests Review Console (Phase 7)
 router.get("/support/requests", wrapAsync(supportAdminController.renderBookingRequests));

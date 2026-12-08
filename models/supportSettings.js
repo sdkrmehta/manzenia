@@ -47,6 +47,16 @@ const supportSettingsSchema = new Schema(
 			type: Boolean,
 			default: true,
 		},
+		hostResponseSlaHours: {
+			type: Number,
+			default: env.SUPPORT_HOST_RESPONSE_SLA_HOURS || 24,
+			min: 0.01,
+			max: 720,
+		},
+		autoEscalateOnHostTimeout: {
+			type: Boolean,
+			default: true,
+		},
 		emailNotificationsEnabled: {
 			type: Boolean,
 			default: true,
@@ -68,6 +78,7 @@ const supportSettingsSchema = new Schema(
 				"urgent_ticket",
 				"high_priority_ticket",
 				"ticket_escalated",
+				"host_sla_overdue",
 				"customer_reply",
 				"booking_request_pending",
 				"payment_complaint",
@@ -103,6 +114,8 @@ supportSettingsSchema.statics.getGlobalSettings = async function () {
 			emailNotificationsEnabled: env.SUPPORT_EMAIL_NOTIFICATIONS_ENABLED !== false,
 			adminNotificationEmail: env.SUPPORT_ADMIN_NOTIFICATION_EMAIL || "",
 			dailyChatRequestCap: env.SUPPORT_CHATBOT_DAILY_LIMIT || 200,
+			hostResponseSlaHours: env.SUPPORT_HOST_RESPONSE_SLA_HOURS || 24,
+			autoEscalateOnHostTimeout: true,
 		});
 	} catch (err) {
 		if (err && err.code === 11000) {

@@ -142,11 +142,16 @@ async function runTests() {
 	const SupportConversation = require("../models/supportConversation");
 	const SupportNotification = require("../models/supportNotification");
 	const SupportAuditLog = require("../models/supportAuditLog");
+	const SupportInterventionAudit = require("../models/supportInterventionAudit");
 	const app = require("../app");
 
 	const adminUser = await User.register(
 		new User({ username: "tktadmin", email: "tktadmin@manzenia.test", fullName: "Support Lead", role: "admin", emailVerified: true }),
 		"AdminPass!234",
+	);
+	const hostUser = await User.register(
+		new User({ username: "tkthost", email: "tkthost@manzenia.test", fullName: "Vikram Host", role: "host", emailVerified: true }),
+		"HostPass!234",
 	);
 	const customerA = await User.register(
 		new User({ username: "customera", email: "ca@manzenia.test", fullName: "Alice Traveler", role: "traveler", emailVerified: true }),
@@ -163,7 +168,7 @@ async function runTests() {
 		price: 6000,
 		location: "Udaipur",
 		country: "India",
-		owner: adminUser._id,
+		owner: hostUser._id,
 		status: "published",
 	});
 
@@ -344,11 +349,13 @@ async function runTests() {
 		pass("Customer ticket dashboard, booking ownership, and strict cross-user isolation verified");
 
 		// ------------------------------------------------------------------
-		// 3. Admin Ticket Console, Internal Notes Visibility, Reply & Reopen Lifecycle
+		// 3. Property Host Primary Resolution + Admin Escalated Intervention & Internal Note Isolation
 		// ------------------------------------------------------------------
 		const nonAdminQueue = await clientA.request("GET", "/api/v1/admin/support/tickets");
 		assert.strictEqual(nonAdminQueue.status, 403);
 
+		const hostClient = createHttpClient(baseUrl);
+		const hostCsrf = await hostClient.login("tkthost", "HostPass!234");
 		const adminClient = createHttpClient(baseUrl);
 		const adminCsrf = await adminClient.login("tktadmin", "AdminPass!234");
 
@@ -360,24 +367,33 @@ async function runTests() {
 		assert.strictEqual(adminQueueRes.status, 200);
 		assert(adminQueueRes.text.includes("Early check-in request for Lotus Hill Villa"));
 
-		// Assign ticket & set in_progress
-		const updateTicketRes = await adminClient.request(
+		// Verify unescalated admin attempt to normally resolve or reply on host-owned ticket is blocked (403)
+		const blockedAdminResolve = await adminClient.request(
+			"PATCH",
+			`/api/v1/admin/support/tickets/${custTicketId}`,
+			{
+				headers: { Origin: baseUrl, "X-CSRF-Token": adminCsrf, Accept: "application/json" },
+				body: { status: "resolved", note: "Trying normal resolution as admin" },
+			},
+		);
+		assert.strictEqual(blockedAdminResolve.status, 403, "Admin must not perform normal resolution on unescalated host ticket");
+
+		// Verified Property Host updates status to in_progress, posts public reply, and marks resolved
+		const hostStatusRes = await hostClient.request(
 			"POST",
-			`/admin/support/tickets/${custTicketId}/update`,
+			`/host/support/tickets/${custTicketId}/status`,
 			{
 				headers: { Origin: baseUrl },
 				body: new URLSearchParams({
-					_csrf: adminCsrf,
+					_csrf: hostCsrf,
 					status: "in_progress",
-					priority: "high",
-					assignedAdmin: String(adminUser._id),
-					note: "Reviewing host availability",
+					note: "Checking housekeeping schedule for 11 AM.",
 				}),
 			},
 		);
-		assert.strictEqual(updateTicketRes.status, 302);
+		assert.strictEqual(hostStatusRes.status, 302);
 
-		// Post Internal Admin Note (MUST NOT leak to Customer A)
+		// Admin can save an Internal Admin Note ONLY (hidden from BOTH customer AND host!)
 		const internalNoteRes = await adminClient.request(
 			"POST",
 			`/admin/support/tickets/${custTicketId}/reply`,
@@ -387,34 +403,38 @@ async function runTests() {
 					["_csrf", adminCsrf],
 					["isInternalNote", "false"],
 					["isInternalNote", "true"],
-					["body", "INTERNAL ONLY: Host confirmed cleaning ends 10:30 AM."],
+					["body", "INTERNAL ONLY: Housekeeping escalation contact noted."],
 				]),
 			},
 		);
 		assert.strictEqual(internalNoteRes.status, 302);
 
-		// Post Public Admin Reply (auto-transitions to awaiting_customer)
-		const publicReplyRes = await adminClient.request(
+		// Property Host sends public response (auto-transitions to awaiting_customer)
+		const hostReplyRes = await hostClient.request(
 			"POST",
-			`/admin/support/tickets/${custTicketId}/reply`,
+			`/host/support/tickets/${custTicketId}/reply`,
 			{
 				headers: { Origin: baseUrl },
 				body: new URLSearchParams({
-					_csrf: adminCsrf,
-					isInternalNote: "false",
-					body: "Hello Alice! We have coordinated with your host—11 AM check-in is approved.",
+					_csrf: hostCsrf,
+					body: "Hello Alice! Housekeeping confirmed early 11 AM check-in is approved.",
 				}),
 			},
 		);
-		assert.strictEqual(publicReplyRes.status, 302);
+		assert.strictEqual(hostReplyRes.status, 302);
 
-		// Admin detail shows BOTH internal note & public reply
+		// Admin detail shows BOTH internal note & host reply
 		const adminDetailRes = await adminClient.request("GET", `/admin/support/tickets/${custTicketId}`);
 		assert.strictEqual(adminDetailRes.status, 200);
-		assert(adminDetailRes.text.includes("INTERNAL ONLY: Host confirmed"));
+		assert(adminDetailRes.text.includes("INTERNAL ONLY: Housekeeping escalation"));
 		assert(adminDetailRes.text.includes("11 AM check-in is approved"));
 
-		// Customer A detail shows ONLY public reply and NEVER internal admin note!
+		// Host detail shows public reply and NEVER internal admin note
+		const hostDetailRes = await hostClient.request("GET", `/host/support/tickets/${custTicketId}`);
+		assert.strictEqual(hostDetailRes.status, 200);
+		assert(!hostDetailRes.text.includes("INTERNAL ONLY"), "Host view must NOT leak internal admin notes");
+
+		// Customer A detail shows ONLY public reply and NEVER internal admin note
 		const custADetailRes = await clientA.request("GET", `/support/tickets/${custTicketId}`);
 		assert.strictEqual(custADetailRes.status, 200);
 		assert(custADetailRes.text.includes("11 AM check-in is approved"));
@@ -427,25 +447,25 @@ async function runTests() {
 		const custAApiDetail = await clientA.request("GET", `/support/api/tickets/${custTicketId}`);
 		assert.strictEqual(custAApiDetail.status, 200);
 		assert(custAApiDetail.json.data.messages.every((m) => m.isInternalNote === false));
-		pass("Admin console updates, internal note secrecy, and public reply sync verified");
+		pass("Host console resolution, unescalated admin block, internal note secrecy, and public reply sync verified");
 
-		// Customer replies (`awaiting_customer` -> `awaiting_admin`), Admin resolves, Customer reopens
+		// Customer replies (`awaiting_customer` -> `awaiting_host`), Host resolves, Customer reopens & escalates -> Admin intervenes with audit!
 		const custReplyRes = await clientA.request("POST", `/support/tickets/${custTicketId}/reply`, {
 			headers: { Origin: baseUrl },
-			body: new URLSearchParams({ _csrf: csrfA, body: "Thank you so much! Also please check parking." }),
+			body: new URLSearchParams({ _csrf: csrfA, body: "Thank you! Please also check gated parking." }),
 		});
 		assert.strictEqual(custReplyRes.status, 302);
 
-		const resolveRes = await adminClient.request(
-			"PATCH",
-			`/api/v1/admin/support/tickets/${custTicketId}`,
+		const hostResolveRes = await hostClient.request(
+			"POST",
+			`/api/v1/host/support/tickets/${custTicketId}/resolve`,
 			{
-				headers: { Origin: baseUrl, "X-CSRF-Token": adminCsrf, Accept: "application/json" },
-				body: { status: "resolved", note: "Parking confirmed too" },
+				headers: { Origin: baseUrl, "X-CSRF-Token": hostCsrf, Accept: "application/json" },
+				body: { resolutionNote: "Confirmed check-in, parking slot pending." },
 			},
 		);
-		assert.strictEqual(resolveRes.status, 200);
-		assert.strictEqual(resolveRes.json.data.ticket.status, "resolved");
+		assert.strictEqual(hostResolveRes.status, 200);
+		assert.strictEqual(hostResolveRes.json.data.ticket.status, "resolved");
 
 		// Direct reply blocked while resolved; reopen restores `open` and increments reopenCount
 		const blockedReply = await clientA.request("POST", `/support/api/tickets/${custTicketId}/messages`, {
@@ -465,9 +485,38 @@ async function runTests() {
 		assert.strictEqual(reopenedCheck.json.data.ticket.status, "open");
 		assert.strictEqual(reopenedCheck.json.data.ticket.reopenCount, 1);
 
+		// Customer escalates reopened ticket -> Admin intervenes exceptionally with mandatory reason & audit trail
+		const escalateRes = await clientA.request("POST", `/support/api/tickets/${custTicketId}/escalate`, {
+			headers: { Origin: baseUrl, "X-CSRF-Token": csrfA, Accept: "application/json" },
+			body: { reason: "Host resolved ticket before providing the parking gate access code." },
+		});
+		assert.strictEqual(escalateRes.status, 200);
+		assert.strictEqual(escalateRes.json.data.ticket.escalated, true);
+
+		const adminInterveneRes = await adminClient.request(
+			"POST",
+			`/api/v1/admin/support/tickets/${custTicketId}/intervene`,
+			{
+				headers: { Origin: baseUrl, "X-CSRF-Token": adminCsrf, Accept: "application/json" },
+				body: {
+					actionPerformed: "exceptional_resolve",
+					interventionReasonCategory: "escalated_by_customer",
+					interventionReason: "Verified parking gate code with host and shared exceptional confirmation.",
+					remarks: "Gate code #4421 confirmed.",
+					replyBody: "Parking gate code verified and provided directly to guest.",
+				},
+			},
+		);
+		assert.strictEqual(adminInterveneRes.status, 200);
+		assert.strictEqual(adminInterveneRes.json.data.ticket.status, "resolved");
+		assert(adminInterveneRes.json.data.interventionAudit && adminInterveneRes.json.data.interventionAudit.ticketId === custTicketId);
+
+		const intAuditCount = await SupportInterventionAudit.countDocuments({ ticketId: custTicketId });
+		assert(intAuditCount >= 1, "Intervention audit trail must be persisted");
+
 		const auditLogs = await SupportAuditLog.find({ targetType: "ticket", targetId: custTicketId }).lean();
-		assert(auditLogs.length >= 5, "Full ticket audit trail must be persisted");
-		pass("Full customer reply, resolve, reopen lifecycle, and audit logs verified");
+		assert(auditLogs.length >= 6, "Full ticket audit trail must be persisted");
+		pass("Full customer reply, host resolve, reopen, escalation, admin intervention & audit logs verified");
 
 		// ------------------------------------------------------------------
 		// 4. SSR Guest One-Time Token Display, Rate Limiter & CSP/AI Isolation

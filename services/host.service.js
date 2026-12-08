@@ -2,6 +2,8 @@ const Listing = require("../models/listing");
 const Booking = require("../models/booking");
 const Payment = require("../models/payment");
 const User = require("../models/user");
+const SupportTicket = require("../models/supportTicket");
+const SupportNotification = require("../models/supportNotification");
 const AppError = require("../utils/AppError");
 
 class HostService {
@@ -84,6 +86,26 @@ class HostService {
 		// 7. Recent reservations (up to 10)
 		const recentBookings = bookings.slice(0, 10);
 
+		// 8. Assigned property-host support ticket summary (non-blocking)
+		const [activeSupportTickets, unreadSupportAlerts, recentSupportTickets] = await Promise.all([
+			SupportTicket.countDocuments({
+				assignedHost: hostId,
+				status: { $in: ["open", "in_progress", "awaiting_host", "awaiting_customer", "awaiting_admin"] },
+			}).catch(() => 0),
+			SupportNotification.countDocuments({
+				recipientRole: "host",
+				recipientUser: hostId,
+				isRead: false,
+			}).catch(() => 0),
+			SupportTicket.find({ assignedHost: hostId })
+				.sort({ updatedAt: -1 })
+				.limit(5)
+				.populate("listing", "title")
+				.populate("user", "username fullName")
+				.lean()
+				.catch(() => []),
+		]);
+
 		return {
 			host,
 			metrics: {
@@ -98,11 +120,14 @@ class HostService {
 				completedBookings,
 				totalRevenue,
 				netEarnings,
+				activeSupportTickets,
+				unreadSupportAlerts,
 			},
 			listings,
 			recentBookings,
 			topListings,
 			monthlyEarnings,
+			recentSupportTickets,
 		};
 	}
 }

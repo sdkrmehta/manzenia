@@ -653,13 +653,96 @@ class EmailService {
 	}
 
 	/**
+	 * Build a property-host email notification when a customer creates, replies to,
+	 * or escalates a support ticket linked to one of the host's booked properties.
+	 */
+	static buildSupportHostNotificationEmail({
+		eventType = "host_ticket_assigned",
+		priority = "medium",
+		recipientName = "Property Host",
+		ticketId = "",
+		title = "",
+		message = "",
+		category = "booking",
+		actorName = "Guest",
+		status = "",
+		actionUrl = "",
+		supportEmail = env.SUPPORT_EMAIL,
+	}) {
+		const safeHost = String(recipientName || "Property Host").trim();
+		const cleanPriority = String(priority || "medium").trim().toUpperCase();
+		const cleanEvent = String(eventType || "host_ticket_assigned")
+			.replace(/_/g, " ")
+			.trim()
+			.toUpperCase();
+		const safeTitle = sanitizeHeaderValue(title || `Property Support Ticket (${ticketId})`);
+		const safeMessage = String(message || "").trim();
+		const safeTicketId = String(ticketId || "").trim();
+		const safeCategory = String(category || "booking").trim();
+		const safeActor = String(actorName || "Guest").trim();
+		const safeStatus = String(status || "").trim();
+
+		const isUrgent = priority === "urgent" || eventType === "ticket_escalated" || eventType === "host_sla_overdue";
+		const badgeBg = isUrgent ? "#fee2e2" : "#fef3c7";
+		const badgeColor = isUrgent ? "#991b1b" : "#92400e";
+
+		const rows = [
+			{ label: "Property Host", value: safeHost },
+			...(safeTicketId ? [{ label: "Support Ticket ID", value: safeTicketId, highlight: true }] : []),
+			{ label: "Notification Event", value: cleanEvent },
+			{ label: "Priority", value: cleanPriority, highlight: isUrgent },
+			{ label: "Category", value: safeCategory },
+			{ label: "Customer", value: safeActor },
+			...(safeStatus ? [{ label: "Current Status", value: safeStatus.replace(/_/g, " ").toUpperCase() }] : []),
+			...(safeMessage ? [{ label: "Details", value: safeMessage.slice(0, 420) }] : []),
+		];
+
+		const subject = safeTicketId
+			? `[Manzenia Host Support][${cleanPriority}] ${safeTitle} (${safeTicketId})`
+			: `[Manzenia Host Support][${cleanPriority}] ${safeTitle}`;
+
+		const html = renderManzeniaEmailShell({
+			title: subject,
+			headerSubtitle: "Property Host Ticket Resolution",
+			badgeText: cleanPriority,
+			badgeBg,
+			badgeColor,
+			heading: safeTitle,
+			introHtml: `Hello <strong>${escapeHtml(safeHost)}</strong>, a guest support update requires your attention as the verified property host.`,
+			rows,
+			ctaLabel: actionUrl ? "Manage Ticket in Host Portal" : "",
+			ctaUrl: actionUrl,
+			supportEmail,
+			footerNote: "Sent by Manzenia Host Support Operations",
+		});
+
+		const text = [
+			`Hello ${safeHost},`,
+			"",
+			safeTitle,
+			...(safeTicketId ? [`Ticket ID: ${safeTicketId}`] : []),
+			`Event: ${cleanEvent}`,
+			`Priority: ${cleanPriority}`,
+			...(safeStatus ? [`Current Status: ${safeStatus}`] : []),
+			...(safeMessage ? ["", safeMessage] : []),
+			...(actionUrl ? ["", `Manage in Host Portal: ${actionUrl}`] : []),
+			"",
+			`Manzenia Support: ${supportEmail || env.SUPPORT_EMAIL}`,
+		].join("\n");
+
+		return { subject, html, text };
+	}
+
+	/**
 	 * Dispatch a customer support email notification using EmailService's retry-capable Resend client.
 	 */
 	static async sendSupportNotificationEmail({ to, mode = "admin", ...details }) {
 		const payload =
 			mode === "customer" || mode === "guest"
 				? this.buildSupportCustomerNotificationEmail(details)
-				: this.buildSupportAdminAlertEmail(details);
+				: mode === "host"
+					? this.buildSupportHostNotificationEmail(details)
+					: this.buildSupportAdminAlertEmail(details);
 
 		return await this.sendEmailWithRetry({
 			to,

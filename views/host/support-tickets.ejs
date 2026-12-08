@@ -1,0 +1,238 @@
+<% layout("/layouts/boilerplate") %>
+
+<div class="container-wide py-4 my-2">
+	<!-- Header -->
+	<div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-4 pb-3 border-bottom">
+		<div>
+			<span class="badge rounded-pill bg-light text-forest border px-3 py-1 mb-2 small fw-semibold">
+				<i class="fa-solid fa-house-user me-1"></i> Property Host Resolution Portal
+			</span>
+			<h1 class="editorial-title h2 fw-bold mb-1 text-dark">
+				Property Support Tickets Assigned to You
+			</h1>
+			<p class="text-muted small mb-0">
+				As the verified property owner, you handle normal support resolution for stays booked at your listings within the <strong><%= ticketResult.slaHours %>-hour</strong> support timeframe.
+			</p>
+		</div>
+		<div class="d-flex flex-wrap gap-2">
+			<a href="/host/dashboard" class="btn btn-outline-secondary btn-sm rounded-pill px-3">
+				<i class="fa-solid fa-chart-line me-1"></i> Host Dashboard
+			</a>
+			<a href="/bookings/host" class="btn btn-forest-outline btn-sm rounded-pill px-3">
+				<i class="fa-solid fa-list-check me-1"></i> Host Reservations
+			</a>
+		</div>
+	</div>
+
+	<!-- KPI Cards -->
+	<div class="row g-3 mb-4">
+		<div class="col-6 col-md-4 col-xl-2">
+			<div class="card border-0 shadow-sm rounded-4 h-100">
+				<div class="card-body py-3">
+					<div class="text-muted small text-uppercase fw-semibold">Assigned Total</div>
+					<div class="h4 fw-bold mb-0 font-tabular text-dark"><%= ticketResult.stats.total %></div>
+				</div>
+			</div>
+		</div>
+		<div class="col-6 col-md-4 col-xl-2">
+			<div class="card border-0 shadow-sm rounded-4 h-100">
+				<div class="card-body py-3">
+					<div class="text-muted small text-uppercase fw-semibold">Needs Your Action</div>
+					<div class="h4 fw-bold mb-0 font-tabular text-primary"><%= ticketResult.stats.active %></div>
+				</div>
+			</div>
+		</div>
+		<div class="col-6 col-md-4 col-xl-2">
+			<div class="card border-0 shadow-sm rounded-4 h-100">
+				<div class="card-body py-3">
+					<div class="text-muted small text-uppercase fw-semibold">Awaiting Customer</div>
+					<div class="h4 fw-bold mb-0 font-tabular text-info"><%= ticketResult.stats.awaitingCustomer %></div>
+				</div>
+			</div>
+		</div>
+		<div class="col-6 col-md-4 col-xl-2">
+			<div class="card border-0 shadow-sm rounded-4 h-100">
+				<div class="card-body py-3">
+					<div class="text-muted small text-uppercase fw-semibold">SLA Overdue</div>
+					<div class="h4 fw-bold mb-0 font-tabular text-danger"><%= ticketResult.stats.slaOverdue %></div>
+				</div>
+			</div>
+		</div>
+		<div class="col-6 col-md-4 col-xl-2">
+			<div class="card border-0 shadow-sm rounded-4 h-100">
+				<div class="card-body py-3">
+					<div class="text-muted small text-uppercase fw-semibold">Escalated to Admin</div>
+					<div class="h4 fw-bold mb-0 font-tabular text-warning"><%= ticketResult.stats.escalated %></div>
+				</div>
+			</div>
+		</div>
+		<div class="col-6 col-md-4 col-xl-2">
+			<div class="card border-0 shadow-sm rounded-4 h-100">
+				<div class="card-body py-3">
+					<div class="text-muted small text-uppercase fw-semibold">Resolved</div>
+					<div class="h4 fw-bold mb-0 font-tabular text-success"><%= ticketResult.stats.resolved %></div>
+				</div>
+			</div>
+		</div>
+	</div>
+
+	<!-- Host Support Notifications Banner -->
+	<% if (hostNotifications && Array.isArray(hostNotifications.notifications) && hostNotifications.notifications.length > 0) { %>
+		<div class="card border-0 shadow-sm rounded-4 mb-4">
+			<div class="card-body p-3 p-md-4">
+				<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+					<h2 class="h6 fw-bold text-dark text-uppercase mb-0">
+						<i class="fa-solid fa-bell me-2 text-warning"></i>Host Support Notifications
+						<% if (hostNotifications.unreadCount > 0) { %>
+							<span class="badge rounded-pill bg-danger text-white ms-1 font-tabular"><%= hostNotifications.unreadCount %> unread</span>
+						<% } %>
+					</h2>
+					<% if (hostNotifications.unreadCount > 0) { %>
+						<form action="/host/support/notifications/read-all" method="POST">
+							<input type="hidden" name="_csrf" value="<%= csrfToken %>">
+							<button type="submit" class="btn btn-outline-secondary btn-sm rounded-pill px-3">Mark All Read</button>
+						</form>
+					<% } %>
+				</div>
+				<div class="d-flex flex-column gap-2">
+					<% hostNotifications.notifications.slice(0, 5).forEach((n) => { %>
+						<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 p-2 rounded-3 border bg-light-subtle small">
+							<div>
+								<div class="fw-semibold text-dark">
+									<% if (!n.isRead) { %>
+										<span class="badge rounded-pill bg-primary text-white me-1">New</span>
+									<% } %>
+									<%= n.title %>
+								</div>
+								<div class="text-muted"><%= n.message %></div>
+							</div>
+							<div class="d-flex align-items-center gap-2">
+								<% if (n.link) { %>
+									<a href="<%= n.link %>" class="btn btn-forest-outline btn-sm rounded-pill">Open Ticket</a>
+								<% } %>
+								<% if (!n.isRead) { %>
+									<form action="/host/support/notifications/<%= n._id %>/read" method="POST">
+										<input type="hidden" name="_csrf" value="<%= csrfToken %>">
+										<button type="submit" class="btn btn-outline-secondary btn-sm rounded-pill">Mark Read</button>
+									</form>
+								<% } %>
+							</div>
+						</div>
+					<% }) %>
+				</div>
+			</div>
+		</div>
+	<% } %>
+
+	<!-- Filters -->
+	<div class="card border-0 shadow-sm rounded-4 mb-4">
+		<div class="card-body p-3 p-md-4">
+			<form action="/host/support/tickets" method="GET" class="row g-2 align-items-end">
+				<div class="col-12 col-md-4">
+					<label for="hostTicketSearch" class="form-label small fw-semibold text-muted mb-1">Search Ticket ID or Subject</label>
+					<input type="text" id="hostTicketSearch" name="search" class="form-control form-control-sm" value="<%= filters.search %>" placeholder="TKT-..., check-in, wifi">
+				</div>
+				<div class="col-6 col-md-3">
+					<label for="hostTicketStatus" class="form-label small fw-semibold text-muted mb-1">Status</label>
+					<select id="hostTicketStatus" name="status" class="form-select form-select-sm">
+						<option value="all" <%= filters.status === 'all' ? 'selected' : '' %>>All</option>
+						<% ticketStatuses.forEach((st) => { %>
+							<option value="<%= st %>" <%= filters.status === st ? 'selected' : '' %>><%= st %></option>
+						<% }) %>
+					</select>
+				</div>
+				<div class="col-6 col-md-2">
+					<label for="hostTicketPriority" class="form-label small fw-semibold text-muted mb-1">Priority</label>
+					<select id="hostTicketPriority" name="priority" class="form-select form-select-sm">
+						<option value="all" <%= filters.priority === 'all' ? 'selected' : '' %>>All</option>
+						<% ticketPriorities.forEach((pr) => { %>
+							<option value="<%= pr %>" <%= filters.priority === pr ? 'selected' : '' %>><%= pr %></option>
+						<% }) %>
+					</select>
+				</div>
+				<div class="col-12 col-md-3 d-flex flex-wrap align-items-center justify-content-md-end gap-2 mt-2 mt-md-0">
+					<div class="form-check me-2">
+						<input class="form-check-input" type="checkbox" id="hostEscalatedFilter" name="escalated" value="true" <%= filters.escalatedOnly ? 'checked' : '' %>>
+						<label class="form-check-label small" for="hostEscalatedFilter">Escalated Only</label>
+					</div>
+					<button type="submit" class="btn btn-forest btn-sm rounded-pill px-3">Filter</button>
+					<a href="/host/support/tickets" class="btn btn-outline-secondary btn-sm rounded-pill px-3">Reset</a>
+				</div>
+			</form>
+		</div>
+	</div>
+
+	<!-- Host Tickets Table -->
+	<div class="card border-0 shadow-sm rounded-4 overflow-hidden">
+		<% if (!ticketResult.tickets.length) { %>
+			<div class="card-body text-center py-5">
+				<i class="fa-regular fa-circle-check fa-2x text-muted mb-3"></i>
+				<h2 class="h5 fw-bold text-dark">No assigned property support tickets</h2>
+				<p class="small text-muted mb-0">When guests submit a support ticket linked to bookings at your properties, they will automatically appear here.</p>
+			</div>
+		<% } else { %>
+			<div class="table-responsive">
+				<table class="table table-hover align-middle mb-0">
+					<thead class="table-light small text-uppercase text-muted">
+						<tr>
+							<th class="ps-4">Ticket &amp; Property</th>
+							<th>Guest</th>
+							<th>Priority / Category</th>
+							<th>Status &amp; SLA</th>
+							<th class="text-end pe-4">Action</th>
+						</tr>
+					</thead>
+					<tbody>
+						<% ticketResult.tickets.forEach((t) => { %>
+							<tr>
+								<td class="ps-4 py-3">
+									<div class="fw-bold text-dark">
+										<a href="/host/support/tickets/<%= t.ticketId %>" class="text-decoration-none text-dark"><%= t.subject %></a>
+										<% if (t.escalated) { %>
+											<span class="badge rounded-pill bg-warning-subtle text-warning-emphasis border border-warning-subtle ms-1 small">Escalated to Admin</span>
+										<% } %>
+									</div>
+									<div class="small text-muted">
+										<code><%= t.ticketId %></code>
+										<% if (t.listing && t.listing.title) { %>
+											&bull; Property: <strong><%= t.listing.title %></strong>
+										<% } %>
+									</div>
+								</td>
+								<td class="small">
+									<% if (t.user) { %>
+										<div class="fw-semibold text-dark"><%= t.user.fullName || t.user.username %></div>
+										<div class="text-muted"><%= t.user.email %></div>
+									<% } else { %>
+										<div class="fw-semibold text-dark">Customer</div>
+									<% } %>
+								</td>
+								<td>
+									<div class="d-flex flex-column gap-1 align-items-start">
+										<span class="badge rounded-pill <%= t.priority === 'urgent' ? 'bg-danger text-white' : (t.priority === 'high' ? 'bg-warning text-dark' : 'bg-secondary-subtle text-secondary-emphasis') %> small"><%= t.priority %></span>
+										<span class="badge rounded-pill bg-light text-dark border small"><%= t.category %></span>
+									</div>
+								</td>
+								<td>
+									<div class="d-flex flex-column gap-1 align-items-start">
+										<span class="badge rounded-pill <%= t.status === 'resolved' || t.status === 'closed' ? 'bg-success-subtle text-success border border-success-subtle' : (t.status === 'awaiting_admin' ? 'bg-danger-subtle text-danger border border-danger-subtle' : 'bg-primary-subtle text-primary-emphasis border border-primary-subtle') %>">
+											<%= t.status %>
+										</span>
+										<% if (t.slaState && t.slaState.isOverdue) { %>
+											<span class="badge rounded-pill bg-danger text-white small">SLA Overdue</span>
+										<% } else if (t.slaState && t.slaState.awaitingHostAction && t.slaState.deadlineAt) { %>
+											<span class="small text-muted font-tabular">SLA by <%= new Date(t.slaState.deadlineAt).toLocaleString("en-IN") %></span>
+										<% } %>
+									</div>
+								</td>
+								<td class="text-end pe-4">
+									<a href="/host/support/tickets/<%= t.ticketId %>" class="btn btn-forest-outline btn-sm rounded-pill px-3">Resolve / Manage</a>
+								</td>
+							</tr>
+						<% }) %>
+					</tbody>
+				</table>
+			</div>
+		<% } %>
+	</div>
+</div>

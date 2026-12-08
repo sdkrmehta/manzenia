@@ -72,6 +72,7 @@ class SupportController {
 			subject: String(req.query.subject || "").trim().slice(0, 200),
 			category: SUPPORT_TICKET_CATEGORIES.includes(req.query.category) ? req.query.category : "general_enquiry",
 			priority: SUPPORT_TICKET_PRIORITIES.includes(req.query.priority) ? req.query.priority : "medium",
+			bookingId: String(req.query.bookingId || "").trim(),
 			fromChat: req.query.fromChat === "1",
 		};
 
@@ -354,7 +355,10 @@ class SupportController {
 		try {
 			const msg = await SupportTicketService.postCustomerReply(
 				req.params.ticketId,
-				{ body: req.body?.body },
+				{
+					body: req.body?.body,
+					status: req.body?.status,
+				},
 				{ user: req.user || null, guestToken, ipAddress: req.ip },
 			);
 
@@ -398,6 +402,49 @@ class SupportController {
 			}
 			return next(err);
 		}
+	}
+
+	/**
+	 * POST /support/tickets/:ticketId/escalate & POST /support/api/tickets/:ticketId/escalate
+	 */
+	static async escalateTicket(req, res, next) {
+		const guestToken = extractGuestToken(req, req.params.ticketId);
+		try {
+			const updated = await SupportTicketService.escalateTicket(
+				req.params.ticketId,
+				{ reason: req.body?.reason },
+				{ user: req.user || null, guestToken, actorMode: "customer", ipAddress: req.ip },
+			);
+
+			if (wantsJsonResponse(req)) {
+				return ApiResponse.success(
+					res,
+					{ ticket: updated },
+					`Ticket ${updated.ticketId} escalated for administrator review.`,
+				);
+			}
+
+			req.flash("success", `Ticket ${updated.ticketId} escalated to Manzenia Administrators.`);
+			return res.redirect(`/support/tickets/${updated.ticketId}`);
+		} catch (err) {
+			if (!wantsJsonResponse(req) && err && err.statusCode === 400) {
+				req.flash("error", err.message);
+				return res.redirect(`/support/tickets/${String(req.params.ticketId).trim().toUpperCase()}`);
+			}
+			return next(err);
+		}
+	}
+
+	/**
+	 * Reject any customer attempt to directly mark or resolve their own support ticket.
+	 */
+	static async resolveTicketForbidden(req, res) {
+		const message = "Customers cannot resolve or close their own support tickets.";
+		if (wantsJsonResponse(req)) {
+			return ApiResponse.error(res, message, 403);
+		}
+		req.flash("error", message);
+		return res.status(403).redirect(`/support/tickets/${String(req.params.ticketId).trim().toUpperCase()}`);
 	}
 
 	/**
@@ -544,6 +591,7 @@ class SupportController {
 		const notification = await SupportNotificationService.markNotificationRead(
 			req.params.id,
 			req.user,
+			{ expectedRole: "customer" },
 		);
 		if (wantsJsonResponse(req)) {
 			return ApiResponse.success(res, { notification }, "Support notification marked as read.");

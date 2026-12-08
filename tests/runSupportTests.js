@@ -10,6 +10,7 @@ const SUPPORT_SUITES = [
 	{ file: "support-phase7-booking.test.js", label: "Phase 7: Booking Support, Cancellation & Refunds" },
 	{ file: "support-phase8-notifications.test.js", label: "Phase 8: Email Alerts, Notifications & Analytics" },
 	{ file: "support-phase9-e2e-security.test.js", label: "Phase 9: End-to-End Integration, Security & AI Non-Regression" },
+	{ file: "support-phase10-host-authority.test.js", label: "Phase 10: Property Host & Admin Resolution Authority + Audit" },
 ];
 
 function runSingleSuite(suitePath) {

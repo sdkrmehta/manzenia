@@ -599,7 +599,7 @@ class SupportBookingService {
 		}
 
 		const bookingReq = await SupportBookingRequest.findById(requestId)
-			.populate("ticket", "ticketId status")
+			.populate("ticket", "ticketId status user listing assignedHost")
 			.populate("booking");
 		if (!bookingReq) {
 			throw AppError.notFound("Booking support request not found");
@@ -664,6 +664,23 @@ class SupportBookingService {
 				isInternalNote: false,
 				readByAdminAt: new Date(),
 			});
+
+			await SupportFoundationService.recordInterventionAudit({
+				ticket: ticketDoc,
+				customer: ticketDoc.user || bookingReq.user,
+				customerLabel: String(bookingReq.user),
+				property: ticketDoc.listing || (bookingReq.booking && bookingReq.booking.listing) || null,
+				assignedHost: ticketDoc.assignedHost || null,
+				administrator: adminUser,
+				administratorName: adminUser.fullName || adminUser.username,
+				previousStatus: ticketDoc.status || "awaiting_admin",
+				newStatus: ticketDoc.status || "awaiting_admin",
+				interventionReasonCategory: "exceptional_resolution",
+				reason: `Booking ${bookingReq.requestType} exception ${normalizedDecision} by administrator`,
+				remarks: cleanNote || `Reviewed booking request (${statusLabel})`,
+				actionPerformed: bookingReq.status === "executed" ? "exceptional_resolve" : "status_override",
+				ipAddress,
+			}).catch(() => {});
 		}
 
 		await SupportNotificationService.dispatchNotification({

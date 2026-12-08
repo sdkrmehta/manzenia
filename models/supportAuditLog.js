@@ -1,5 +1,6 @@
 const mongoose = require("mongoose");
 const { Schema } = mongoose;
+const AppError = require("../utils/AppError");
 
 const supportAuditLogSchema = new Schema(
 	{
@@ -10,7 +11,7 @@ const supportAuditLogSchema = new Schema(
 		},
 		actorRole: {
 			type: String,
-			enum: ["customer", "guest", "admin", "system", "ai"],
+			enum: ["customer", "guest", "host", "admin", "system", "ai"],
 			required: true,
 		},
 		action: {
@@ -51,6 +52,38 @@ supportAuditLogSchema.index({ targetType: 1, targetId: 1, createdAt: -1 });
 supportAuditLogSchema.index({ action: 1, createdAt: -1 });
 supportAuditLogSchema.index({ actorUser: 1, createdAt: -1 });
 supportAuditLogSchema.index({ createdAt: -1 });
+
+const IMMUTABLE_AUDIT_OPS = [
+	"updateOne",
+	"updateMany",
+	"findOneAndUpdate",
+	"findByIdAndUpdate",
+	"replaceOne",
+	"findOneAndReplace",
+	"deleteOne",
+	"deleteMany",
+	"findOneAndDelete",
+	"findByIdAndDelete",
+];
+
+for (const op of IMMUTABLE_AUDIT_OPS) {
+	supportAuditLogSchema.pre(op, function () {
+		throw AppError.forbidden(
+			"Support audit trail records are immutable and cannot be modified or deleted.",
+		);
+	});
+}
+
+supportAuditLogSchema.pre("save", function (next) {
+	if (!this.isNew) {
+		return next(
+			AppError.forbidden(
+				"Support audit trail records are immutable and cannot be modified after creation.",
+			),
+		);
+	}
+	return next();
+});
 
 supportAuditLogSchema.set("toJSON", {
 	transform: (_doc, ret) => {

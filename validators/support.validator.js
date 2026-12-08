@@ -6,6 +6,8 @@ const {
 	SUPPORT_TICKET_PRIORITIES,
 	SUPPORT_TICKET_STATUSES,
 	SUPPORT_TICKET_SOURCES,
+	SUPPORT_INTERVENTION_REASONS,
+	SUPPORT_INTERVENTION_ACTIONS,
 	SUPPORT_KB_TYPES,
 	SUPPORT_KB_CATEGORIES,
 	SUPPORT_BOOKING_REQUEST_TYPES,
@@ -116,6 +118,20 @@ const supportTicketReplySchema = Joi.object({
 		"any.required": "Reply message is required",
 	}),
 	isInternalNote: Joi.boolean().default(false),
+	nextStatus: Joi.string()
+		.trim()
+		.lowercase()
+		.valid(...SUPPORT_TICKET_STATUSES)
+		.allow("", null)
+		.optional(),
+	interventionReasonCategory: Joi.string()
+		.trim()
+		.lowercase()
+		.valid(...SUPPORT_INTERVENTION_REASONS)
+		.allow("", null)
+		.optional(),
+	interventionReason: Joi.string().trim().max(500).allow("", null).optional(),
+	remarks: Joi.string().trim().max(2000).allow("", null).optional(),
 });
 
 const supportTicketUpdateSchema = Joi.object({
@@ -130,8 +146,97 @@ const supportTicketUpdateSchema = Joi.object({
 		.valid(...SUPPORT_TICKET_PRIORITIES)
 		.optional(),
 	assignedAdmin: Joi.string().trim().pattern(objectIdPattern).allow(null, "").optional(),
+	assignedHost: Joi.string().trim().pattern(objectIdPattern).allow(null, "").optional(),
 	note: Joi.string().trim().max(500).allow("", null).optional(),
+	interventionReasonCategory: Joi.string()
+		.trim()
+		.lowercase()
+		.valid(...SUPPORT_INTERVENTION_REASONS)
+		.allow("", null)
+		.optional(),
+	interventionReason: Joi.string().trim().max(500).allow("", null).optional(),
+	remarks: Joi.string().trim().max(2000).allow("", null).optional(),
 }).min(1);
+
+const supportHostReplySchema = Joi.object({
+	body: Joi.string().trim().min(1).max(4000).required().messages({
+		"string.empty": "Host reply message cannot be empty",
+		"string.max": "Reply cannot exceed 4000 characters",
+		"any.required": "Host reply message is required",
+	}),
+	requestAdditionalInfo: Joi.boolean().default(false),
+	nextStatus: Joi.string()
+		.trim()
+		.lowercase()
+		.valid("in_progress", "awaiting_customer")
+		.allow("", null)
+		.optional(),
+});
+
+const supportHostStatusSchema = Joi.object({
+	status: Joi.string()
+		.trim()
+		.lowercase()
+		.valid("open", "in_progress", "awaiting_customer", "resolved", "closed")
+		.required()
+		.messages({
+			"any.only": "Property hosts can set status to open, in_progress, awaiting_customer, resolved, or closed",
+			"any.required": "Target ticket status is required",
+		}),
+	note: Joi.string().trim().max(500).allow("", null).optional(),
+});
+
+const supportHostResolveSchema = Joi.object({
+	resolutionNote: Joi.string().trim().max(500).allow("", null).optional(),
+	note: Joi.string().trim().max(500).allow("", null).optional(),
+});
+
+const supportTicketEscalateSchema = Joi.object({
+	reason: Joi.string().trim().min(5).max(500).required().messages({
+		"string.empty": "Please provide a clear reason for escalating this ticket to an administrator",
+		"string.min": "Escalation reason must be at least 5 characters",
+		"string.max": "Escalation reason cannot exceed 500 characters",
+		"any.required": "Escalation reason is required",
+	}),
+});
+
+const supportAdminInterventionSchema = Joi.object({
+	actionPerformed: Joi.string()
+		.trim()
+		.lowercase()
+		.valid(...SUPPORT_INTERVENTION_ACTIONS)
+		.required()
+		.messages({
+			"any.required": "Intervention actionPerformed is required",
+		}),
+	interventionReasonCategory: Joi.string()
+		.trim()
+		.lowercase()
+		.valid(...SUPPORT_INTERVENTION_REASONS)
+		.default("other"),
+	interventionReason: Joi.string().trim().min(5).max(500).required().messages({
+		"string.empty": "Administrators must provide a reason when intervening on a ticket",
+		"string.min": "Intervention reason must be at least 5 characters",
+		"string.max": "Intervention reason cannot exceed 500 characters",
+		"any.required": "Intervention reason is required",
+	}),
+	remarks: Joi.string().trim().max(2000).allow("", null).default(""),
+	status: Joi.string()
+		.trim()
+		.lowercase()
+		.valid(...SUPPORT_TICKET_STATUSES)
+		.allow("", null)
+		.optional(),
+	priority: Joi.string()
+		.trim()
+		.lowercase()
+		.valid(...SUPPORT_TICKET_PRIORITIES)
+		.allow("", null)
+		.optional(),
+	replyBody: Joi.string().trim().max(4000).allow("", null).optional(),
+	assignedAdmin: Joi.string().trim().pattern(objectIdPattern).allow(null, "").optional(),
+	assignedHost: Joi.string().trim().pattern(objectIdPattern).allow(null, "").optional(),
+});
 
 const supportTicketReopenSchema = Joi.object({
 	reason: Joi.string().trim().min(3).max(1000).optional().messages({
@@ -213,6 +318,8 @@ const supportSettingsSchema = Joi.object({
 		.optional(),
 	escalationConfidenceThreshold: Joi.number().min(0).max(1).optional(),
 	autoEscalateUrgent: Joi.boolean().optional(),
+	hostResponseSlaHours: Joi.number().min(0.01).max(720).optional(),
+	autoEscalateOnHostTimeout: Joi.boolean().optional(),
 	emailNotificationsEnabled: Joi.boolean().optional(),
 	adminNotificationEmail: Joi.string().trim().lowercase().email().allow("").optional(),
 	notifyOnEvents: Joi.array()
@@ -228,6 +335,11 @@ module.exports = {
 	supportTicketReplySchema,
 	supportTicketUpdateSchema,
 	supportTicketReopenSchema,
+	supportHostReplySchema,
+	supportHostStatusSchema,
+	supportHostResolveSchema,
+	supportTicketEscalateSchema,
+	supportAdminInterventionSchema,
 	supportKnowledgeItemSchema,
 	supportBookingActionSchema,
 	supportSettingsSchema,

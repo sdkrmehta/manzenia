@@ -75,6 +75,7 @@ async function syncAllIndexes() {
 		require("../models/supportBookingRequest"),
 		require("../models/supportNotification"),
 		require("../models/supportAuditLog"),
+		require("../models/supportInterventionAudit"),
 		require("../models/supportSettings"),
 	];
 

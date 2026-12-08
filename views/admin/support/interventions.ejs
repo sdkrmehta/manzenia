@@ -1,0 +1,125 @@
+<% layout("/layouts/boilerplate") %>
+
+<div class="container-wide py-4 my-2">
+	<!-- Header -->
+	<div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-4 pb-3 border-bottom">
+		<div>
+			<span class="badge rounded-pill bg-light text-forest border px-3 py-1 mb-2 small fw-semibold">
+				<i class="fa-solid fa-gavel me-1"></i> Immutable Governance Audit Trail
+			</span>
+			<h1 class="editorial-title h2 fw-bold mb-1 text-dark">
+				Administrator Intervention Audit History
+			</h1>
+			<p class="text-muted small mb-0">
+				Tamper-protected log of every exceptional administrator intervention, resolution override, and ticket reassignment.
+			</p>
+		</div>
+		<div class="d-flex flex-wrap gap-2">
+			<a href="/admin" class="btn btn-outline-secondary btn-sm rounded-pill px-3">
+				<i class="fa-solid fa-arrow-left me-1"></i> Admin Home
+			</a>
+			<a href="/admin/support/tickets" class="btn btn-forest-outline btn-sm rounded-pill px-3">
+				<i class="fa-solid fa-ticket me-1"></i> Tickets Queue
+			</a>
+			<a href="/admin/support/settings" class="btn btn-outline-secondary btn-sm rounded-pill px-3">
+				<i class="fa-solid fa-sliders me-1"></i> SLA Settings
+			</a>
+		</div>
+	</div>
+
+	<div class="alert alert-info border-info-subtle rounded-4 small mb-4">
+		<i class="fa-solid fa-shield-halved me-1"></i>
+		<strong>Security Policy:</strong> Every administrator intervention record retains Ticket ID, Customer ID, Property ID, Assigned Host ID, Administrator ID, status transitions, intervention reason, remarks, action performed, and timestamp. Records cannot be altered or deleted through application interfaces.
+	</div>
+
+	<!-- Filters -->
+	<div class="card border-0 shadow-sm rounded-4 mb-4">
+		<div class="card-body p-3 p-md-4">
+			<form action="/admin/support/interventions" method="GET" class="row g-2 align-items-end">
+				<div class="col-12 col-md-4">
+					<label for="auditTicketFilter" class="form-label small fw-semibold text-muted mb-1">Ticket ID</label>
+					<input type="text" id="auditTicketFilter" name="ticketId" class="form-control form-control-sm" value="<%= filters.ticketId %>" placeholder="TKT-...">
+				</div>
+				<div class="col-6 col-md-3">
+					<label for="auditActionFilter" class="form-label small fw-semibold text-muted mb-1">Action Performed</label>
+					<select id="auditActionFilter" name="actionPerformed" class="form-select form-select-sm">
+						<option value="all" <%= filters.actionPerformed === 'all' ? 'selected' : '' %>>All Actions</option>
+						<% options.interventionActions.forEach((act) => { %>
+							<option value="<%= act %>" <%= filters.actionPerformed === act ? 'selected' : '' %>><%= act %></option>
+						<% }) %>
+					</select>
+				</div>
+				<div class="col-6 col-md-3">
+					<label for="auditReasonFilter" class="form-label small fw-semibold text-muted mb-1">Reason Category</label>
+					<select id="auditReasonFilter" name="reasonCategory" class="form-select form-select-sm">
+						<option value="all" <%= filters.reasonCategory === 'all' ? 'selected' : '' %>>All Reasons</option>
+						<% options.interventionReasons.forEach((rc) => { %>
+							<option value="<%= rc %>" <%= filters.reasonCategory === rc ? 'selected' : '' %>><%= rc %></option>
+						<% }) %>
+					</select>
+				</div>
+				<div class="col-12 col-md-2 d-flex gap-2">
+					<button type="submit" class="btn btn-forest btn-sm rounded-pill px-3 flex-fill">Filter</button>
+					<a href="/admin/support/interventions" class="btn btn-outline-secondary btn-sm rounded-pill px-3">Reset</a>
+				</div>
+			</form>
+		</div>
+	</div>
+
+	<!-- Audit Trail Table -->
+	<div class="card border-0 shadow-sm rounded-4 overflow-hidden">
+		<% if (!auditResult.audits.length) { %>
+			<div class="card-body text-center py-5">
+				<i class="fa-regular fa-clipboard fa-2x text-muted mb-3"></i>
+				<h2 class="h5 fw-bold text-dark">No intervention audit records match your filters</h2>
+				<p class="small text-muted mb-0">Intervention records appear whenever an administrator intervenes on an escalated, SLA-overdue, or exceptional ticket.</p>
+			</div>
+		<% } else { %>
+			<div class="table-responsive">
+				<table class="table table-hover align-middle mb-0 small">
+					<thead class="table-light text-uppercase text-muted">
+						<tr>
+							<th class="ps-4">Ticket &amp; Timestamp</th>
+							<th>Customer &amp; Property</th>
+							<th>Host &amp; Admin</th>
+							<th>Status Transition</th>
+							<th>Reason &amp; Remarks</th>
+						</tr>
+					</thead>
+					<tbody>
+						<% auditResult.audits.forEach((ev) => { %>
+							<tr>
+								<td class="ps-4 py-3">
+									<div class="fw-bold">
+										<a href="/admin/support/tickets/<%= ev.ticketId %>" class="text-decoration-none"><code><%= ev.ticketId %></code></a>
+									</div>
+									<div class="badge rounded-pill bg-warning-subtle text-warning-emphasis border border-warning-subtle my-1"><%= ev.actionPerformed %></div>
+									<div class="text-muted font-tabular" style="font-size: 0.75rem;">
+										<%= new Date(ev.intervenedAt || ev.createdAt).toLocaleString("en-IN") %>
+									</div>
+								</td>
+								<td>
+									<div><strong>Customer:</strong> <%= (ev.customer && (ev.customer.fullName || ev.customer.username)) || ev.customerLabel || "Guest" %></div>
+									<div class="text-muted"><strong>Property:</strong> <%= (ev.property && ev.property.title) || (ev.property ? String(ev.property) : "N/A") %></div>
+								</td>
+								<td>
+									<div><strong>Host:</strong> <%= (ev.assignedHost && (ev.assignedHost.fullName || ev.assignedHost.username)) || (ev.assignedHost ? String(ev.assignedHost) : "None") %></div>
+									<div class="text-dark"><strong>Admin:</strong> <%= ev.administratorName || (ev.administrator && ev.administrator.username) %></div>
+								</td>
+								<td>
+									<span class="badge bg-light text-dark border"><%= ev.previousStatus %> &rarr; <%= ev.newStatus %></span>
+								</td>
+								<td style="max-width: 340px;">
+									<div class="fw-semibold text-dark"><%= ev.reason %></div>
+									<% if (ev.remarks) { %>
+										<div class="text-muted mt-1"><%= ev.remarks %></div>
+									<% } %>
+								</td>
+							</tr>
+						<% }) %>
+					</tbody>
+				</table>
+			</div>
+		<% } %>
+	</div>
+</div>

@@ -416,6 +416,11 @@ const supportGuestTokenSecret =
 	(sessionSecret
 		? `support-guest-${sessionSecret}`
 		: "");
+const rawHostSlaHours = Number(process.env.SUPPORT_HOST_RESPONSE_SLA_HOURS);
+const supportHostResponseSlaHours =
+	Number.isFinite(rawHostSlaHours) && rawHostSlaHours > 0
+		? Math.min(720, Math.max(0.01, rawHostSlaHours))
+		: 24;
 
 if (isProduction && !rawSupportGuestTokenSecret) {
 	console.warn(
@@ -539,6 +544,7 @@ const env = {
 	SUPPORT_EMAIL_NOTIFICATIONS_ENABLED: supportEmailNotificationsEnabled,
 	SUPPORT_ADMIN_NOTIFICATION_EMAIL: supportAdminNotificationEmail,
 	SUPPORT_GUEST_TOKEN_SECRET: supportGuestTokenSecret,
+	SUPPORT_HOST_RESPONSE_SLA_HOURS: supportHostResponseSlaHours,
 };
 
 // Basic startup validation

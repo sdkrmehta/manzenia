@@ -31,6 +31,9 @@
 					<span class="badge bg-light text-forest rounded-pill ms-1 font-tabular"><%= supportSummary.activeTickets %></span>
 				<% } %>
 			</a>
+			<a href="/admin/support/interventions" class="btn btn-forest-outline btn-sm rounded-pill px-3">
+				<i class="fa-solid fa-gavel me-1"></i> Intervention Audit
+			</a>
 			<a href="/admin/support/requests" class="btn btn-forest-outline btn-sm rounded-pill px-3">
 				<i class="fa-solid fa-calendar-check me-1"></i> Booking Requests
 				<% if (typeof supportSummary !== "undefined" && supportSummary && supportSummary.pendingRequests > 0) { %>

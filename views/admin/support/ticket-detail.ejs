@@ -2,6 +2,14 @@
 <%
 	const ticket = detail.ticket;
 	const messages = detail.messages || [];
+	const sla = detail.slaState || {};
+	const interventions = detail.interventions || [];
+	const isHostTicket = Boolean(ticket.assignedHost);
+	const interventionEligible =
+		!isHostTicket ||
+		Boolean(ticket.escalated) ||
+		Boolean(sla.isOverdue) ||
+		Boolean(ticket.lastHostReplyAt);
 %>
 
 <div class="container-wide py-4 my-2">
@@ -18,8 +26,14 @@
 				<span class="badge rounded-pill <%= ticket.status === 'resolved' || ticket.status === 'closed' ? 'bg-success-subtle text-success border border-success-subtle' : 'bg-primary-subtle text-primary-emphasis border border-primary-subtle' %>">
 					Status: <%= ticket.status %>
 				</span>
+				<span class="badge rounded-pill bg-light text-dark border">
+					Mode: <%= ticket.resolutionMode || "platform_admin" %>
+				</span>
 				<% if (ticket.escalated) { %>
 					<span class="badge rounded-pill bg-warning-subtle text-warning-emphasis border border-warning-subtle">Escalated</span>
+				<% } %>
+				<% if (sla.applicable && sla.isOverdue) { %>
+					<span class="badge rounded-pill bg-danger text-white">Host SLA Overdue</span>
 				<% } %>
 			</div>
 			<h1 class="editorial-title h2 fw-bold mb-1 text-dark"><%= ticket.subject %></h1>
@@ -30,39 +44,55 @@
 				<% } else { %>
 					<strong><%= (ticket.guestContact && ticket.guestContact.fullName) || "Guest" %></strong> (<%= ticket.guestContact && ticket.guestContact.email %>) [Guest]
 				<% } %>
+				<% if (ticket.assignedHost) { %>
+					&bull; Property Host: <strong><%= ticket.assignedHost.fullName || ticket.assignedHost.username %></strong>
+				<% } %>
 				&bull; Category: <strong><%= ticket.category %></strong> &bull; Reopens: <span class="font-tabular"><%= ticket.reopenCount || 0 %></span>
 			</p>
 		</div>
 		<div class="d-flex flex-wrap gap-2">
+			<a href="/admin/support/interventions?ticketId=<%= ticket.ticketId %>" class="btn btn-forest-outline btn-sm rounded-pill px-3">
+				<i class="fa-solid fa-gavel me-1"></i> Audit Ledger
+			</a>
 			<a href="/admin/support/tickets" class="btn btn-outline-secondary btn-sm rounded-pill px-3">
 				<i class="fa-solid fa-arrow-left me-1"></i> Back to Queue
 			</a>
 		</div>
 	</div>
 
-	<div class="row g-4">
-		<!-- Conversation & Admin Reply Column -->
-		<div class="col-12 col-xl-8">
-			<% if (ticket.escalationReason) { %>
-				<div class="alert alert-warning border-warning-subtle rounded-4 small mb-4">
-					<strong>Escalation Reason:</strong> <%= ticket.escalationReason %>
-				</div>
-			<% } %>
+	<% if (isHostTicket && !interventionEligible) { %>
+		<div class="alert alert-info border-info-subtle rounded-4 small mb-4">
+			<strong>Under Normal Property-Host Resolution:</strong>
+			This booking-linked ticket is currently assigned to property host
+			<strong><%= ticket.assignedHost.fullName || ticket.assignedHost.username %></strong>.
+			Customer replies, normal resolution, and reassignments are restricted to property hosts unless escalated by the customer/host or after the <%= sla.slaHours || 24 %>h SLA timeframe expires.
+		</div>
+	<% } %>
 
+	<% if (ticket.escalationReason) { %>
+		<div class="alert alert-warning border-warning-subtle rounded-4 small mb-4">
+			<strong>Escalation Reason:</strong> <%= ticket.escalationReason %>
+		</div>
+	<% } %>
+
+	<div class="row g-4">
+		<!-- Conversation, Admin Intervention & Reply Column -->
+		<div class="col-12 col-xl-8">
 			<div class="card border-0 shadow-sm rounded-4 mb-4">
 				<div class="card-header bg-white border-bottom py-3 px-4 fw-bold text-dark small text-uppercase">
 					Full Thread (Including Internal Admin Notes)
 				</div>
 				<div class="card-body p-4 d-flex flex-column gap-3">
 					<% messages.forEach((m) => { %>
-						<div class="p-3 rounded-4 border <%= m.isInternalNote ? 'bg-warning-subtle border-warning' : (m.senderRole === 'admin' ? 'bg-light border-success-subtle' : 'bg-white') %>">
+						<% const roleLabel = m.senderRole === 'host' ? 'Property Host' : m.senderRole; %>
+						<div class="p-3 rounded-4 border <%= m.isInternalNote ? 'bg-warning-subtle border-warning' : (m.senderRole === 'admin' ? 'bg-light border-success-subtle' : (m.senderRole === 'host' ? 'bg-light border-info-subtle' : 'bg-white')) %>">
 							<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
 								<div class="d-flex flex-wrap align-items-center gap-2">
 									<span class="fw-bold small text-dark"><%= m.senderName %></span>
-									<span class="badge rounded-pill bg-light text-dark border small"><%= m.senderRole %></span>
+									<span class="badge rounded-pill bg-light text-dark border small"><%= roleLabel %></span>
 									<% if (m.isInternalNote) { %>
 										<span class="badge rounded-pill bg-warning text-dark small">
-											<i class="fa-solid fa-lock me-1"></i> Internal Admin Note (Hidden from Customer)
+											<i class="fa-solid fa-lock me-1"></i> Internal Admin Note (Hidden from Customer &amp; Host)
 										</span>
 									<% } %>
 								</div>
@@ -80,6 +110,82 @@
 				</div>
 			</div>
 
+			<!-- Explicit Exceptional Intervention Form -->
+			<div class="card border-0 shadow-sm rounded-4 mb-4">
+				<div class="card-header bg-white border-bottom py-3 px-4 fw-bold text-dark small text-uppercase">
+					Administrator Exceptional Intervention (Creates Mandatory Audit Trail)
+				</div>
+				<div class="card-body p-4">
+					<form action="/admin/support/tickets/<%= ticket.ticketId %>/intervene" method="POST">
+						<input type="hidden" name="_csrf" value="<%= csrfToken %>">
+						<div class="row g-3 mb-3">
+							<div class="col-12 col-md-6">
+								<label for="intActionPerformed" class="form-label small fw-semibold">Action Performed *</label>
+								<select id="intActionPerformed" name="actionPerformed" class="form-select form-select-sm" required>
+									<% (options.interventionActions || []).forEach((act) => { %>
+										<option value="<%= act %>"><%= act %></option>
+									<% }) %>
+								</select>
+							</div>
+							<div class="col-12 col-md-6">
+								<label for="intReasonCat" class="form-label small fw-semibold">Intervention Reason Category *</label>
+								<select id="intReasonCat" name="interventionReasonCategory" class="form-select form-select-sm" required>
+									<% (options.interventionReasons || []).forEach((rc) => { %>
+										<option value="<%= rc %>"><%= rc %></option>
+									<% }) %>
+								</select>
+							</div>
+						</div>
+						<div class="mb-3">
+							<label for="intReason" class="form-label small fw-semibold">Reason for Intervention * (Mandatory)</label>
+							<input type="text" id="intReason" name="interventionReason" class="form-control form-control-sm" required minlength="5" maxlength="500" placeholder="Document why administrator intervention is justified...">
+						</div>
+						<div class="mb-3">
+							<label for="intRemarks" class="form-label small fw-semibold">Administrator Remarks</label>
+							<textarea id="intRemarks" name="remarks" class="form-control form-control-sm" rows="2" maxlength="2000" placeholder="Findings, dispute resolution notes, or customer update summary..."></textarea>
+						</div>
+						<div class="mb-3">
+							<label for="intReplyBody" class="form-label small fw-semibold">Public Response to Customer (optional unless replying / requesting info)</label>
+							<textarea id="intReplyBody" name="replyBody" class="form-control form-control-sm" rows="2" maxlength="4000" placeholder="Message visible to customer and host..."></textarea>
+						</div>
+						<div class="row g-3 mb-3">
+							<div class="col-12 col-md-4">
+								<label for="intStatus" class="form-label small fw-semibold">Override Status (optional)</label>
+								<select id="intStatus" name="status" class="form-select form-select-sm">
+									<option value="">-- Keep / Auto --</option>
+									<% options.ticketStatuses.forEach((st) => { %>
+										<option value="<%= st %>"><%= st %></option>
+									<% }) %>
+								</select>
+							</div>
+							<div class="col-12 col-md-4">
+								<label for="intAssignAdmin" class="form-label small fw-semibold">Assign Admin (optional)</label>
+								<select id="intAssignAdmin" name="assignedAdmin" class="form-select form-select-sm">
+									<option value="">-- Unchanged --</option>
+									<% admins.forEach((adm) => { %>
+										<option value="<%= adm._id %>"><%= adm.username %></option>
+									<% }) %>
+								</select>
+							</div>
+							<div class="col-12 col-md-4">
+								<label for="intAssignHost" class="form-label small fw-semibold">Reassign Host (escalated only)</label>
+								<select id="intAssignHost" name="assignedHost" class="form-select form-select-sm">
+									<option value="">-- Unchanged --</option>
+									<% (hosts || []).forEach((h) => { %>
+										<option value="<%= h._id %>"><%= h.fullName || h.username %> (<%= h.role %>)</option>
+									<% }) %>
+								</select>
+							</div>
+						</div>
+						<div class="d-flex justify-content-end">
+							<button type="submit" class="btn btn-warning rounded-pill px-4 fw-semibold text-dark">
+								<i class="fa-solid fa-gavel me-1"></i> Record Intervention &amp; Execute
+							</button>
+						</div>
+					</form>
+				</div>
+			</div>
+
 			<!-- Admin Reply / Internal Note Form -->
 			<div class="card border-0 shadow-sm rounded-4">
 				<div class="card-header bg-white border-bottom py-3 px-4 fw-bold text-dark small text-uppercase">
@@ -88,9 +194,25 @@
 				<div class="card-body p-4">
 					<form action="/admin/support/tickets/<%= ticket.ticketId %>/reply" method="POST">
 						<input type="hidden" name="_csrf" value="<%= csrfToken %>">
+						<% if (isHostTicket) { %>
+							<div class="row g-2 mb-3">
+								<div class="col-12 col-md-5">
+									<label for="replyReasonCat" class="form-label small fw-semibold">Intervention Category (for public reply)</label>
+									<select id="replyReasonCat" name="interventionReasonCategory" class="form-select form-select-sm">
+										<% (options.interventionReasons || []).forEach((rc) => { %>
+											<option value="<%= rc %>"><%= rc %></option>
+										<% }) %>
+									</select>
+								</div>
+								<div class="col-12 col-md-7">
+									<label for="replyIntReason" class="form-label small fw-semibold">Intervention Reason (required for public reply on host ticket)</label>
+									<input type="text" id="replyIntReason" name="interventionReason" class="form-control form-control-sm" maxlength="500" placeholder="Required unless saving an internal note">
+								</div>
+							</div>
+						<% } %>
 						<div class="mb-3">
 							<label for="adminReplyBody" class="form-label small fw-semibold">Message Body *</label>
-							<textarea id="adminReplyBody" name="body" class="form-control" rows="4" required maxlength="4000" placeholder="Write a verified administrator reply or internal team note..."></textarea>
+							<textarea id="adminReplyBody" name="body" class="form-control" rows="4" required maxlength="4000" placeholder="Write an administrator reply (for escalated/platform cases) or internal team note..."></textarea>
 						</div>
 						<div class="row g-3 align-items-center mb-3">
 							<div class="col-12 col-md-6">
@@ -98,7 +220,7 @@
 									<input type="hidden" name="isInternalNote" value="false">
 									<input class="form-check-input" type="checkbox" role="switch" id="isInternalNote" name="isInternalNote" value="true">
 									<label class="form-check-label small fw-semibold text-warning-emphasis" for="isInternalNote">
-										Save as Internal Admin Note (not visible to customer)
+										Save as Internal Admin Note (not visible to customer or host)
 									</label>
 								</div>
 							</div>
@@ -131,6 +253,20 @@
 				<div class="card-body p-4">
 					<form action="/admin/support/tickets/<%= ticket.ticketId %>/update" method="POST">
 						<input type="hidden" name="_csrf" value="<%= csrfToken %>">
+						<% if (isHostTicket) { %>
+							<div class="mb-3">
+								<label for="admUpdateIntCat" class="form-label small fw-semibold">Intervention Reason Category *</label>
+								<select id="admUpdateIntCat" name="interventionReasonCategory" class="form-select form-select-sm">
+									<% (options.interventionReasons || []).forEach((rc) => { %>
+										<option value="<%= rc %>"><%= rc %></option>
+									<% }) %>
+								</select>
+							</div>
+							<div class="mb-3">
+								<label for="admUpdateIntReason" class="form-label small fw-semibold">Intervention Reason * (for host ticket updates)</label>
+								<input type="text" id="admUpdateIntReason" name="interventionReason" class="form-control form-control-sm" maxlength="500" placeholder="Required reason for admin override">
+							</div>
+						<% } %>
 						<div class="mb-3">
 							<label for="admUpdateStatus" class="form-label small fw-semibold">Ticket Status</label>
 							<select id="admUpdateStatus" name="status" class="form-select">
@@ -159,7 +295,7 @@
 							</select>
 						</div>
 						<div class="mb-3">
-							<label for="admStatusNote" class="form-label small fw-semibold">Status Transition Note (optional)</label>
+							<label for="admStatusNote" class="form-label small fw-semibold">Status Transition / Remarks Note</label>
 							<input type="text" id="admStatusNote" name="note" class="form-control" maxlength="500" placeholder="Reason for status or priority change">
 						</div>
 						<button type="submit" class="btn btn-forest w-100 rounded-pill">
@@ -172,7 +308,7 @@
 			<% if (ticket.booking) { %>
 				<div class="card border-0 shadow-sm rounded-4 mb-4">
 					<div class="card-header bg-white border-bottom py-3 px-4 fw-bold text-dark small text-uppercase">
-						Linked Customer Booking
+						Linked Customer Booking &amp; Host
 					</div>
 					<div class="card-body p-4 small">
 						<div class="fw-bold text-dark mb-1"><%= (ticket.booking.listing && ticket.booking.listing.title) || "Booking" %></div>
@@ -180,14 +316,40 @@
 							<%= new Date(ticket.booking.checkIn).toISOString().slice(0, 10) %> &rarr; <%= new Date(ticket.booking.checkOut).toISOString().slice(0, 10) %>
 						</div>
 						<div>Status: <strong><%= ticket.booking.status %></strong></div>
-						<div>Payment: <strong><%= ticket.booking.paymentStatus %></strong> &bull; Total: <strong>₹<%= ticket.booking.totalPrice %></strong></div>
+						<div>Payment: <strong><%= ticket.booking.paymentStatus %></strong> &bull; Total: <strong>&#x20B9;<%= ticket.booking.totalPrice %></strong></div>
+						<% if (ticket.assignedHost) { %>
+							<div class="mt-2 pt-2 border-top">
+								<strong>Assigned Property Host:</strong> <%= ticket.assignedHost.fullName || ticket.assignedHost.username %> (<%= ticket.assignedHost.email %>)
+							</div>
+						<% } %>
+					</div>
+				</div>
+			<% } %>
+
+			<% if (interventions.length > 0) { %>
+				<div class="card border-0 shadow-sm rounded-4 mb-4">
+					<div class="card-header bg-white border-bottom py-3 px-4 fw-bold text-dark small text-uppercase">
+						Immutable Intervention Audit History (<%= interventions.length %>)
+					</div>
+					<div class="card-body p-4 d-flex flex-column gap-3 small">
+						<% interventions.forEach((ev) => { %>
+							<div class="p-3 rounded-3 bg-light border">
+								<div class="fw-bold text-dark mb-1"><%= ev.actionPerformed %> &bull; <%= ev.previousStatus %> &rarr; <%= ev.newStatus %></div>
+								<div class="text-muted mb-1"><strong>Admin:</strong> <%= ev.administratorName %></div>
+								<div class="text-muted mb-1"><strong>Reason:</strong> <%= ev.reason %></div>
+								<% if (ev.remarks) { %>
+									<div class="text-muted mb-1"><strong>Remarks:</strong> <%= ev.remarks %></div>
+								<% } %>
+								<div class="text-secondary font-tabular" style="font-size: 0.75rem;"><%= new Date(ev.intervenedAt || ev.createdAt).toLocaleString() %></div>
+							</div>
+						<% }) %>
 					</div>
 				</div>
 			<% } %>
 
 			<div class="card border-0 shadow-sm rounded-4">
 				<div class="card-header bg-white border-bottom py-3 px-4 fw-bold text-dark small text-uppercase">
-					Audit History Timeline
+					Status Timeline
 				</div>
 				<div class="card-body p-4">
 					<ul class="list-unstyled mb-0 d-flex flex-column gap-3 small">

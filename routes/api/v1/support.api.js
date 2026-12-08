@@ -42,6 +42,12 @@ router.post(
 	supportTicketLimiter,
 	wrapAsync(supportController.reopenTicket),
 );
+router.post(
+	"/tickets/:ticketId/escalate",
+	supportTicketLimiter,
+	wrapAsync(supportController.escalateTicket),
+);
+router.post("/tickets/:ticketId/resolve", wrapAsync(supportController.resolveTicketForbidden));
 
 // Authenticated Booking Support, Cancellation & Dispute APIs (Phase 7)
 router.get(

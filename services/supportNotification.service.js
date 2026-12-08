@@ -6,6 +6,7 @@ const SupportConversation = require("../models/supportConversation");
 const SupportKnowledgeItem = require("../models/supportKnowledgeItem");
 const SupportBookingRequest = require("../models/supportBookingRequest");
 const SupportFoundationService = require("./supportFoundation.service");
+const NotificationService = require("./notification.service");
 const EmailService = require("./email.service");
 const AppError = require("../utils/AppError");
 const env = require("../config/env");
@@ -112,15 +113,43 @@ class SupportNotificationService {
 		});
 
 		if (!skipReason) {
+			const mailMode =
+				recipientRole === "admin"
+					? "admin"
+					: recipientRole === "host"
+						? "host"
+						: "customer";
 			await this._executeEmailAttempt(notification, {
-				mode: recipientRole === "admin" ? "admin" : "customer",
-				recipientName: resolvedRecipientName || emailDetails.actorName || "Customer",
+				mode: mailMode,
+				recipientName:
+					resolvedRecipientName ||
+					emailDetails.recipientName ||
+					emailDetails.actorName ||
+					(recipientRole === "host" ? "Property Host" : "Customer"),
 				ticketId: emailDetails.ticketId || metadata?.ticketId || "",
 				subject: emailDetails.subject || "",
 				category: emailDetails.category || metadata?.category || "general_enquiry",
 				actorName: emailDetails.actorName || "Customer",
 				status: emailDetails.status || metadata?.status || "",
 			});
+		}
+
+		// Also mirror a dashboard notification bell alert in main Notification center for hosts
+		if (recipientRole === "host" && recipientUser && mongoose.Types.ObjectId.isValid(recipientUser)) {
+			await NotificationService.createNotification({
+				recipient: recipientUser,
+				sender: null,
+				type: "support_ticket",
+				title: String(title || "Property Support Ticket Alert").slice(0, 140),
+				message: String(message || "").slice(0, 400),
+				link: String(link || "/host/support/tickets"),
+				metadata: {
+					...(metadata || {}),
+					eventType,
+					priority,
+					supportNotificationId: String(notification._id),
+				},
+			}).catch(() => {});
 		}
 
 		return await SupportNotification.findById(notification._id).lean();
@@ -135,7 +164,12 @@ class SupportNotificationService {
 		await notificationDoc.save();
 
 		const mode =
-			details.mode || (notificationDoc.recipientRole === "admin" ? "admin" : "customer");
+			details.mode ||
+			(notificationDoc.recipientRole === "admin"
+				? "admin"
+				: notificationDoc.recipientRole === "host"
+					? "host"
+					: "customer");
 		const actionUrl = notificationDoc.link ? buildAbsoluteSupportUrl(notificationDoc.link) : "";
 
 		try {
@@ -224,7 +258,12 @@ class SupportNotificationService {
 		}
 
 		await this._executeEmailAttempt(notif, {
-			mode: notif.recipientRole === "admin" ? "admin" : "customer",
+			mode:
+				notif.recipientRole === "admin"
+					? "admin"
+					: notif.recipientRole === "host"
+						? "host"
+						: "customer",
 		});
 
 		await SupportFoundationService.recordAuditLog({
@@ -334,9 +373,34 @@ class SupportNotificationService {
 	}
 
 	/**
-	 * Mark a single notification as read with strict admin/customer ownership check.
+	 * Property Host: list notifications strictly scoped to the verified host account.
 	 */
-	static async markNotificationRead(notificationId, user) {
+	static async listHostNotifications(user, { limit = 12 } = {}) {
+		if (!user || !user._id || !mongoose.Types.ObjectId.isValid(user._id)) {
+			return { notifications: [], unreadCount: 0 };
+		}
+		const [notifications, unreadCount] = await Promise.all([
+			SupportNotification.find({
+				recipientRole: "host",
+				recipientUser: user._id,
+			})
+				.sort({ createdAt: -1 })
+				.limit(limit)
+				.populate("ticket", "ticketId status priority escalated")
+				.lean(),
+			SupportNotification.countDocuments({
+				recipientRole: "host",
+				recipientUser: user._id,
+				isRead: false,
+			}),
+		]);
+		return { notifications, unreadCount };
+	}
+
+	/**
+	 * Mark a single notification as read with strict admin/host/customer ownership check.
+	 */
+	static async markNotificationRead(notificationId, user, { expectedRole = "" } = {}) {
 		if (!user || !user._id) {
 			throw AppError.unauthorized("Authentication required");
 		}
@@ -349,13 +413,21 @@ class SupportNotificationService {
 			throw AppError.notFound("Notification not found");
 		}
 
+		if (expectedRole && notif.recipientRole !== expectedRole) {
+			throw AppError.forbidden("You are not authorized to update this notification");
+		}
+
 		const isAdminAction = user.role === "admin" && notif.recipientRole === "admin";
+		const isHostOwner =
+			notif.recipientRole === "host" &&
+			notif.recipientUser &&
+			String(notif.recipientUser) === String(user._id);
 		const isCustomerOwner =
 			notif.recipientRole === "customer" &&
 			notif.recipientUser &&
 			String(notif.recipientUser) === String(user._id);
 
-		if (!isAdminAction && !isCustomerOwner) {
+		if (!isAdminAction && !isHostOwner && !isCustomerOwner) {
 			throw AppError.forbidden("You are not authorized to update this notification");
 		}
 
@@ -368,20 +440,21 @@ class SupportNotificationService {
 	}
 
 	/**
-	 * Mark all notifications read for either admin feed or a specific customer.
+	 * Mark all notifications read for admin feed, a specific host, or a specific customer.
 	 */
 	static async markAllNotificationsRead({ role = "admin", user = null } = {}) {
 		if (!user || !user._id) {
 			throw AppError.unauthorized("Authentication required");
 		}
-		const filter =
-			role === "admin"
-				? { recipientRole: "admin", isRead: false }
-				: { recipientRole: "customer", recipientUser: user._id, isRead: false };
-
 		if (role === "admin" && user.role !== "admin") {
 			throw AppError.forbidden("Administrator privileges required");
 		}
+		const filter =
+			role === "admin"
+				? { recipientRole: "admin", isRead: false }
+				: role === "host"
+					? { recipientRole: "host", recipientUser: user._id, isRead: false }
+					: { recipientRole: "customer", recipientUser: user._id, isRead: false };
 
 		const result = await SupportNotification.updateMany(filter, {
 			$set: { isRead: true, readAt: new Date() },

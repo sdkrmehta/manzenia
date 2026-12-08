@@ -105,6 +105,9 @@
 												<a href="/bookings/<%= booking._id %>" class="btn btn-sm btn-outline-dark rounded-pill px-2 py-1" style="font-size: 0.75rem;">
 													Receipt
 												</a>
+												<a href="/support?bookingId=<%= booking._id %>#ticket-form" class="btn btn-sm btn-forest-outline rounded-pill px-2 py-1" style="font-size: 0.75rem;">
+													Help
+												</a>
 												<% if (booking.status === 'confirmed' || booking.status === 'pending') { %>
 													<form
 														action="/bookings/<%= booking._id %>/cancel"

@@ -18,6 +18,15 @@
 			<a href="/admin" class="btn btn-outline-secondary btn-sm rounded-pill px-3">
 				<i class="fa-solid fa-arrow-left me-1"></i> Admin Home
 			</a>
+			<a href="/admin/support/interventions" class="btn btn-forest btn-sm rounded-pill px-3">
+				<i class="fa-solid fa-gavel me-1"></i> Intervention Audit
+			</a>
+			<form action="/admin/support/tickets/check-sla" method="POST" class="d-inline">
+				<input type="hidden" name="_csrf" value="<%= csrfToken %>">
+				<button type="submit" class="btn btn-warning btn-sm rounded-pill px-3 text-dark fw-semibold">
+					<i class="fa-solid fa-clock me-1"></i> Check Host SLA (<%= ticketResult.slaHours %>h)
+				</button>
+			</form>
 			<a href="/admin/support/requests" class="btn btn-forest-outline btn-sm rounded-pill px-3">
 				<i class="fa-solid fa-calendar-check me-1"></i> Booking Requests
 			</a>
@@ -70,10 +79,26 @@
 				</div>
 			</div>
 		</div>
+		<div class="col-6 col-md-6 col-xl">
+			<div class="card border-0 shadow-sm rounded-4 h-100">
+				<div class="card-body py-3">
+					<div class="text-muted small text-uppercase fw-semibold">Host Primary Open</div>
+					<div class="h3 fw-bold mb-0 font-tabular text-info"><%= ticketResult.stats.hostPrimaryOpen || 0 %></div>
+				</div>
+			</div>
+		</div>
+		<div class="col-6 col-md-6 col-xl">
+			<div class="card border-0 shadow-sm rounded-4 h-100">
+				<div class="card-body py-3">
+					<div class="text-muted small text-uppercase fw-semibold">Host SLA Overdue</div>
+					<div class="h3 fw-bold mb-0 font-tabular text-danger"><%= ticketResult.stats.slaOverdueOpen || 0 %></div>
+				</div>
+			</div>
+		</div>
 		<div class="col-12 col-md-6 col-xl">
 			<div class="card border-0 shadow-sm rounded-4 h-100">
 				<div class="card-body py-3">
-					<div class="text-muted small text-uppercase fw-semibold">Chatbot Escalated</div>
+					<div class="text-muted small text-uppercase fw-semibold">Escalated Cases</div>
 					<div class="h3 fw-bold mb-0 font-tabular text-forest"><%= ticketResult.stats.escalatedOpen %></div>
 				</div>
 			</div>
@@ -126,9 +151,21 @@
 					</select>
 				</div>
 				<div class="col-12 d-flex flex-wrap align-items-center justify-content-between gap-2 mt-3">
-					<div class="form-check">
-						<input class="form-check-input" type="checkbox" id="admTicketEscalated" name="escalated" value="true" <%= filters.escalatedOnly ? 'checked' : '' %>>
-						<label class="form-check-label small" for="admTicketEscalated">Escalated Tickets Only</label>
+					<div class="d-flex flex-wrap align-items-center gap-3">
+						<div class="form-check">
+							<input class="form-check-input" type="checkbox" id="admTicketEscalated" name="escalated" value="true" <%= filters.escalatedOnly ? 'checked' : '' %>>
+							<label class="form-check-label small" for="admTicketEscalated">Escalated Tickets Only</label>
+						</div>
+						<div class="form-check">
+							<input class="form-check-input" type="checkbox" id="admTicketSlaOverdue" name="slaOverdue" value="true" <%= filters.slaOverdueOnly ? 'checked' : '' %>>
+							<label class="form-check-label small text-danger fw-semibold" for="admTicketSlaOverdue">SLA Overdue Only</label>
+						</div>
+						<select name="resolutionMode" class="form-select form-select-sm w-auto" aria-label="Filter by resolution mode">
+							<option value="all" <%= filters.resolutionMode === 'all' ? 'selected' : '' %>>All Authority Modes</option>
+							<option value="host_primary" <%= filters.resolutionMode === 'host_primary' ? 'selected' : '' %>>Host Primary Resolution</option>
+							<option value="escalated_admin" <%= filters.resolutionMode === 'escalated_admin' ? 'selected' : '' %>>Escalated to Admin</option>
+							<option value="platform_admin" <%= filters.resolutionMode === 'platform_admin' ? 'selected' : '' %>>Platform Support</option>
+						</select>
 					</div>
 					<div class="d-flex gap-2">
 						<button type="submit" class="btn btn-forest btn-sm rounded-pill px-4">Filter Queue</button>
@@ -193,9 +230,15 @@
 									<span class="badge rounded-pill <%= t.status === 'resolved' || t.status === 'closed' ? 'bg-success-subtle text-success border border-success-subtle' : (t.status === 'awaiting_admin' ? 'bg-danger-subtle text-danger border border-danger-subtle' : 'bg-primary-subtle text-primary-emphasis border border-primary-subtle') %>">
 										<%= t.status %>
 									</span>
+									<% if (t.slaState && t.slaState.isOverdue) { %>
+										<div class="mt-1"><span class="badge rounded-pill bg-danger text-white small">Host SLA Breached</span></div>
+									<% } %>
 								</td>
 								<td class="small text-muted">
-									<%= t.assignedAdmin ? (t.assignedAdmin.fullName || t.assignedAdmin.username) : "Unassigned" %>
+									<% if (t.assignedHost) { %>
+										<div><strong>Host:</strong> <%= t.assignedHost.fullName || t.assignedHost.username %></div>
+									<% } %>
+									<div><strong>Admin:</strong> <%= t.assignedAdmin ? (t.assignedAdmin.fullName || t.assignedAdmin.username) : "Unassigned" %></div>
 								</td>
 								<td class="text-end pe-4">
 									<a href="/admin/support/tickets/<%= t.ticketId %>" class="btn btn-forest-outline btn-sm rounded-pill px-3">Manage</a>

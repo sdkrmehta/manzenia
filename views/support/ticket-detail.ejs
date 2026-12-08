@@ -2,8 +2,10 @@
 <%
 	const ticket = detail.ticket;
 	const messages = detail.messages || [];
+	const interventions = detail.interventions || [];
 	const canReply = ticket.status !== "resolved" && ticket.status !== "closed";
 	const canReopen = ticket.status === "resolved" || ticket.status === "closed";
+	const canEscalate = !ticket.escalated && ticket.status !== "closed";
 %>
 
 <div class="container-wide py-4 my-2">
@@ -25,9 +27,14 @@
 			<p class="text-muted small mb-0">
 				Category: <strong><%= ticket.category %></strong> &bull;
 				Submitted: <span class="font-tabular"><%= new Date(ticket.createdAt).toLocaleString() %></span>
-				<% if (ticket.assignedAdmin) { %>
+				<% if (ticket.assignedHost) { %>
+					&bull; Property Host: <strong><%= ticket.assignedHost.fullName || ticket.assignedHost.username %></strong>
+				<% } %>
+				<% if (ticket.escalated) { %>
+					&bull; Escalated to Administrator (<%= ticket.assignedAdmin ? (ticket.assignedAdmin.fullName || ticket.assignedAdmin.username) : "Queue" %>)
+				<% } else if (!ticket.assignedHost && ticket.assignedAdmin) { %>
 					&bull; Assigned Admin: <strong><%= ticket.assignedAdmin.fullName || ticket.assignedAdmin.username %></strong>
-				<% } else { %>
+				<% } else if (!ticket.assignedHost) { %>
 					&bull; Automated Queue (Awaiting Administrator Review)
 				<% } %>
 			</p>
@@ -64,13 +71,14 @@
 				</div>
 				<div class="card-body p-4 d-flex flex-column gap-3">
 					<% messages.forEach((m) => { %>
-						<% const isStaff = m.senderRole === "admin" || m.senderRole === "system" || m.senderRole === "ai"; %>
+						<% const isStaff = m.senderRole === "admin" || m.senderRole === "host" || m.senderRole === "system" || m.senderRole === "ai"; %>
+						<% const senderLabel = m.senderRole === "admin" ? "Administrator" : (m.senderRole === "host" ? "Property Host" : m.senderRole); %>
 						<div class="p-3 rounded-4 border <%= isStaff ? 'bg-light border-success-subtle' : 'bg-white' %>">
 							<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
 								<div class="d-flex align-items-center gap-2">
 									<span class="fw-bold small text-dark"><%= m.senderName %></span>
 									<span class="badge rounded-pill <%= isStaff ? 'bg-success-subtle text-success border border-success-subtle' : 'bg-secondary-subtle text-secondary-emphasis' %> small">
-										<%= m.senderRole === "admin" ? "Administrator" : m.senderRole %>
+										<%= senderLabel %>
 									</span>
 								</div>
 								<span class="small text-muted font-tabular"><%= new Date(m.createdAt).toLocaleString() %></span>
@@ -154,6 +162,49 @@
 							<span class="fw-semibold text-capitalize"><%= ticket.booking.paymentStatus %></span>
 						</div>
 						<a href="/bookings" class="btn btn-forest-outline btn-sm w-100 rounded-pill">View My Bookings</a>
+					</div>
+				</div>
+			<% } %>
+
+			<% if (canEscalate) { %>
+				<div class="card border-0 shadow-sm rounded-4 mb-4">
+					<div class="card-header bg-white border-bottom py-3 px-4 fw-bold text-dark small text-uppercase">
+						Unresolved or Unsatisfied? Escalate to Administrator
+					</div>
+					<div class="card-body p-4">
+						<p class="small text-muted mb-3">
+							Property hosts handle normal resolution first. If your issue remains unresolved, the host has not responded in time, or you have a dispute, request urgent administrator intervention below.
+						</p>
+						<form action="/support/tickets/<%= ticket.ticketId %>/escalate" method="POST">
+							<input type="hidden" name="_csrf" value="<%= csrfToken %>">
+							<div class="mb-3">
+								<label for="customerEscalateReason" class="form-label small fw-semibold">Reason for Escalation *</label>
+								<textarea id="customerEscalateReason" name="reason" class="form-control form-control-sm" rows="2" required minlength="5" maxlength="500" placeholder="Briefly explain why you need an administrator to step in..."></textarea>
+							</div>
+							<button type="submit" class="btn btn-warning btn-sm w-100 rounded-pill fw-semibold text-dark">
+								<i class="fa-solid fa-triangle-exclamation me-1"></i> Escalate to Administrator
+							</button>
+						</form>
+					</div>
+				</div>
+			<% } %>
+
+			<% if (interventions.length > 0) { %>
+				<div class="card border-0 shadow-sm rounded-4 mb-4">
+					<div class="card-header bg-white border-bottom py-3 px-4 fw-bold text-dark small text-uppercase">
+						Administrator Intervention Updates
+					</div>
+					<div class="card-body p-4 d-flex flex-column gap-3 small">
+						<% interventions.forEach((ev) => { %>
+							<div class="p-3 rounded-3 bg-light border">
+								<div class="fw-bold text-dark mb-1"><%= ev.administratorName %> &bull; <%= ev.previousStatus %> &rarr; <%= ev.newStatus %></div>
+								<div class="text-muted mb-1"><strong>Action:</strong> <%= ev.actionPerformed %></div>
+								<% if (ev.remarks) { %>
+									<div class="text-muted mb-1"><%= ev.remarks %></div>
+								<% } %>
+								<div class="text-secondary font-tabular" style="font-size: 0.75rem;"><%= new Date(ev.intervenedAt).toLocaleString() %></div>
+							</div>
+						<% }) %>
 					</div>
 				</div>
 			<% } %>

@@ -18,6 +18,8 @@ router.post("/tickets", supportTicketLimiter, wrapAsync(supportController.create
 router.get("/tickets/:ticketId", wrapAsync(supportController.renderTicketDetail));
 router.post("/tickets/:ticketId/reply", supportTicketLimiter, wrapAsync(supportController.replyToTicket));
 router.post("/tickets/:ticketId/reopen", supportTicketLimiter, wrapAsync(supportController.reopenTicket));
+router.post("/tickets/:ticketId/escalate", supportTicketLimiter, wrapAsync(supportController.escalateTicket));
+router.post("/tickets/:ticketId/resolve", wrapAsync(supportController.resolveTicketForbidden));
 
 // Authenticated Booking Assistance SSR Form Handlers (/support/booking-assistance/*)
 router.post(

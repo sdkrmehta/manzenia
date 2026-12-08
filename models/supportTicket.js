@@ -6,6 +6,7 @@ const {
 	SUPPORT_TICKET_PRIORITIES,
 	SUPPORT_TICKET_STATUSES,
 	SUPPORT_TICKET_SOURCES,
+	SUPPORT_TICKET_RESOLUTION_MODES,
 } = require("../utils/supportHelpers");
 
 const statusHistoryEntrySchema = new Schema(
@@ -27,7 +28,7 @@ const statusHistoryEntrySchema = new Schema(
 		},
 		changedByRole: {
 			type: String,
-			enum: ["customer", "guest", "admin", "system", "ai"],
+			enum: ["customer", "guest", "host", "admin", "system", "ai"],
 			default: "system",
 		},
 		note: {
@@ -135,10 +136,78 @@ const supportTicketSchema = new Schema(
 			default: "",
 			maxlength: 500,
 		},
+		escalatedBy: {
+			type: Schema.Types.ObjectId,
+			ref: "User",
+			default: null,
+		},
+		escalatedByRole: {
+			type: String,
+			enum: ["customer", "guest", "host", "admin", "system", ""],
+			default: "",
+		},
+		escalatedAt: {
+			type: Date,
+			default: null,
+		},
+		resolutionMode: {
+			type: String,
+			enum: SUPPORT_TICKET_RESOLUTION_MODES,
+			default: "platform_admin",
+		},
+		assignedHost: {
+			type: Schema.Types.ObjectId,
+			ref: "User",
+			default: null,
+		},
+		hostReassignedByAdmin: {
+			type: Boolean,
+			default: false,
+		},
+		hostAssignedAt: {
+			type: Date,
+			default: null,
+		},
+		hostFirstRespondedAt: {
+			type: Date,
+			default: null,
+		},
+		lastHostReplyAt: {
+			type: Date,
+			default: null,
+		},
+		hostSlaDeadlineAt: {
+			type: Date,
+			default: null,
+		},
+		hostSlaBreached: {
+			type: Boolean,
+			default: false,
+		},
+		hostSlaNotifiedAt: {
+			type: Date,
+			default: null,
+		},
 		assignedAdmin: {
 			type: Schema.Types.ObjectId,
 			ref: "User",
 			default: null,
+		},
+		resolvedBy: {
+			type: Schema.Types.ObjectId,
+			ref: "User",
+			default: null,
+		},
+		resolvedByRole: {
+			type: String,
+			enum: ["host", "admin", "system", ""],
+			default: "",
+		},
+		resolutionSummary: {
+			type: String,
+			trim: true,
+			default: "",
+			maxlength: 1000,
 		},
 		booking: {
 			type: Schema.Types.ObjectId,
@@ -231,6 +300,9 @@ supportTicketSchema.index({ "guestContact.email": 1, createdAt: -1 });
 supportTicketSchema.index({ status: 1, priority: -1, updatedAt: -1 });
 supportTicketSchema.index({ category: 1, status: 1 });
 supportTicketSchema.index({ assignedAdmin: 1, status: 1 });
+supportTicketSchema.index({ assignedHost: 1, status: 1, updatedAt: -1 });
+supportTicketSchema.index({ assignedHost: 1, hostSlaDeadlineAt: 1 });
+supportTicketSchema.index({ resolutionMode: 1, escalated: 1, status: 1 });
 supportTicketSchema.index({ escalated: 1, status: 1 });
 supportTicketSchema.index({ booking: 1 });
 supportTicketSchema.index({ createdAt: -1 });

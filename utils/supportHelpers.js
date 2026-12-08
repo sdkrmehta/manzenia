@@ -24,6 +24,7 @@ const SUPPORT_TICKET_PRIORITIES = Object.freeze(["low", "medium", "high", "urgen
 const SUPPORT_TICKET_STATUSES = Object.freeze([
 	"open",
 	"in_progress",
+	"awaiting_host",
 	"awaiting_customer",
 	"awaiting_admin",
 	"resolved",
@@ -32,7 +33,32 @@ const SUPPORT_TICKET_STATUSES = Object.freeze([
 
 const SUPPORT_TICKET_SOURCES = Object.freeze(["chatbot", "support_page", "booking_assistance", "admin"]);
 
-const SUPPORT_TICKET_MESSAGE_ROLES = Object.freeze(["customer", "guest", "admin", "system", "ai"]);
+const SUPPORT_TICKET_MESSAGE_ROLES = Object.freeze(["customer", "guest", "host", "admin", "system", "ai"]);
+
+const SUPPORT_TICKET_RESOLUTION_MODES = Object.freeze(["host_primary", "escalated_admin", "platform_admin"]);
+
+const SUPPORT_INTERVENTION_REASONS = Object.freeze([
+	"escalated_by_customer",
+	"escalated_by_host",
+	"host_unresponsive_timeout",
+	"customer_host_dispute",
+	"inappropriate_or_incomplete_host_response",
+	"exceptional_resolution",
+	"admin_reassignment",
+	"unresolved_complaint",
+	"other",
+]);
+
+const SUPPORT_INTERVENTION_ACTIONS = Object.freeze([
+	"review_escalated_ticket",
+	"admin_reply",
+	"request_information",
+	"status_override",
+	"exceptional_resolve",
+	"reassign_host",
+	"reassign_admin",
+	"escalate_sla_breach",
+]);
 
 const SUPPORT_KB_TYPES = Object.freeze(["faq", "article", "policy"]);
 
@@ -74,11 +100,15 @@ const SUPPORT_BOOKING_REQUEST_STATUSES = Object.freeze([
 
 const SUPPORT_NOTIFICATION_EVENTS = Object.freeze([
 	"ticket_created",
+	"host_ticket_assigned",
 	"urgent_ticket",
 	"high_priority_ticket",
 	"ticket_escalated",
+	"host_sla_overdue",
 	"customer_reply",
+	"host_reply",
 	"admin_reply",
+	"admin_intervention",
 	"status_changed",
 	"ticket_resolved",
 	"ticket_reopened",
@@ -90,11 +120,12 @@ const SUPPORT_NOTIFICATION_EVENTS = Object.freeze([
 const SUPPORT_EMAIL_DELIVERY_STATUSES = Object.freeze(["pending", "sending", "sent", "failed", "skipped"]);
 
 const SUPPORT_ALLOWED_STATUS_TRANSITIONS = Object.freeze({
-	open: ["in_progress", "awaiting_customer", "awaiting_admin", "resolved", "closed"],
-	in_progress: ["open", "awaiting_customer", "awaiting_admin", "resolved", "closed"],
-	awaiting_customer: ["in_progress", "awaiting_admin", "resolved", "closed"],
-	awaiting_admin: ["in_progress", "awaiting_customer", "resolved", "closed"],
-	resolved: ["open", "closed"],
+	open: ["in_progress", "awaiting_host", "awaiting_customer", "awaiting_admin", "resolved", "closed"],
+	in_progress: ["open", "awaiting_host", "awaiting_customer", "awaiting_admin", "resolved", "closed"],
+	awaiting_host: ["open", "in_progress", "awaiting_customer", "awaiting_admin", "resolved", "closed"],
+	awaiting_customer: ["in_progress", "awaiting_host", "awaiting_admin", "resolved", "closed"],
+	awaiting_admin: ["open", "in_progress", "awaiting_host", "awaiting_customer", "resolved", "closed"],
+	resolved: ["open", "awaiting_admin", "closed"],
 	closed: ["open"],
 });
 
@@ -252,6 +283,9 @@ module.exports = {
 	SUPPORT_TICKET_STATUSES,
 	SUPPORT_TICKET_SOURCES,
 	SUPPORT_TICKET_MESSAGE_ROLES,
+	SUPPORT_TICKET_RESOLUTION_MODES,
+	SUPPORT_INTERVENTION_REASONS,
+	SUPPORT_INTERVENTION_ACTIONS,
 	SUPPORT_KB_TYPES,
 	SUPPORT_KB_CATEGORIES,
 	SUPPORT_BOOKING_REQUEST_TYPES,

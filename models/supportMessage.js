@@ -40,6 +40,10 @@ const supportMessageSchema = new Schema(
 			type: Date,
 			default: null,
 		},
+		readByHostAt: {
+			type: Date,
+			default: null,
+		},
 		readByAdminAt: {
 			type: Date,
 			default: null,

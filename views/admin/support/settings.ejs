@@ -89,16 +89,29 @@
 						<!-- Escalation & Quota -->
 						<h2 class="h6 fw-bold text-dark text-uppercase mb-3">3. Escalation &amp; Quota Protection</h2>
 						<div class="row g-3 mb-3">
-							<div class="col-12 col-md-6">
-								<label for="escalationConfidenceThreshold" class="form-label small fw-semibold">Escalation Confidence Threshold (0.10 – 0.95)</label>
+							<div class="col-12 col-md-4">
+								<label for="hostResponseSlaHours" class="form-label small fw-semibold">Host Response SLA (Hours)</label>
+								<input type="number" id="hostResponseSlaHours" name="hostResponseSlaHours" class="form-control" min="0.01" max="720" step="0.01" value="<%= supportSettings.hostResponseSlaHours || 24 %>">
+								<div class="form-text small">Configured support timeframe before unresponsive property-host tickets become eligible for admin intervention.</div>
+							</div>
+							<div class="col-12 col-md-4">
+								<label for="escalationConfidenceThreshold" class="form-label small fw-semibold">AI Confidence Threshold (0.10 – 0.95)</label>
 								<input type="number" id="escalationConfidenceThreshold" name="escalationConfidenceThreshold" class="form-control" min="0.1" max="0.95" step="0.05" value="<%= supportSettings.escalationConfidenceThreshold %>">
-								<div class="form-text small">AI answers below this confidence prompt administrator escalation or ticket creation.</div>
+								<div class="form-text small">AI answers below this confidence suggest support assistance.</div>
 							</div>
-							<div class="col-12 col-md-6">
-								<label for="dailyChatRequestCap" class="form-label small fw-semibold">Daily Gemini Chat Quota Cap (per day)</label>
+							<div class="col-12 col-md-4">
+								<label for="dailyChatRequestCap" class="form-label small fw-semibold">Daily Gemini Chat Quota Cap</label>
 								<input type="number" id="dailyChatRequestCap" name="dailyChatRequestCap" class="form-control" min="10" max="100000" value="<%= supportSettings.dailyChatRequestCap %>">
-								<div class="form-text small">Protects free-tier Gemini API budget from abnormal traffic spikes.</div>
+								<div class="form-text small">Protects Gemini API quota from abnormal spikes.</div>
 							</div>
+						</div>
+
+						<div class="form-check form-switch mb-3">
+							<input type="hidden" name="autoEscalateOnHostTimeout" value="false">
+							<input class="form-check-input" type="checkbox" role="switch" id="autoEscalateOnHostTimeout" name="autoEscalateOnHostTimeout" value="true" <%= supportSettings.autoEscalateOnHostTimeout !== false ? 'checked' : '' %>>
+							<label class="form-check-label small fw-semibold" for="autoEscalateOnHostTimeout">
+								Automatically escalate property-host tickets for administrator intervention when the configured SLA timeframe expires
+							</label>
 						</div>
 
 						<div class="form-check form-switch mb-4">
@@ -162,6 +175,10 @@
 						<span class="badge rounded-pill <%= supportSettings.chatbotEnabled ? 'bg-success-subtle text-success border border-success-subtle' : 'bg-danger-subtle text-danger border border-danger-subtle' %>">
 							<%= supportSettings.chatbotEnabled ? "Enabled" : "Disabled" %>
 						</span>
+					</div>
+					<div class="d-flex align-items-center justify-content-between mb-3">
+						<span class="small text-muted">Host Response SLA</span>
+						<span class="fw-semibold font-tabular"><%= supportSettings.hostResponseSlaHours || 24 %> hours</span>
 					</div>
 					<div class="d-flex align-items-center justify-content-between mb-3">
 						<span class="small text-muted">Confidence Threshold</span>

@@ -89,6 +89,7 @@ async function runTests() {
 	const SupportBookingRequest = require("../models/supportBookingRequest");
 	const SupportNotification = require("../models/supportNotification");
 	const SupportAuditLog = require("../models/supportAuditLog");
+	const SupportInterventionAudit = require("../models/supportInterventionAudit");
 	const SupportSettings = require("../models/supportSettings");
 	const SupportFoundationService = require("../services/supportFoundation.service");
 	const {
@@ -156,7 +157,7 @@ async function runTests() {
 
 		// 2. Sync all indexes across existing + support models
 		const syncResults = await syncAllIndexes();
-		assert.strictEqual(syncResults.length, 20, "Should synchronize all 12 existing + 8 support models");
+		assert.strictEqual(syncResults.length, 21, "Should synchronize all 12 existing + 9 support models");
 		const errors = syncResults.filter((r) => r.status !== "synchronized");
 		assert.strictEqual(errors.length, 0, `Index sync errors: ${JSON.stringify(errors)}`);
 		pass(`All ${syncResults.length} MongoDB models synchronized indexes cleanly`);
@@ -472,12 +473,39 @@ async function runTests() {
 			(err) => err.statusCode === 403,
 		);
 		const updatedSettings = await SupportFoundationService.updateSettings(
-			{ chatbotEnabled: false, dailyChatRequestCap: 150 },
+			{ chatbotEnabled: false, dailyChatRequestCap: 150, hostResponseSlaHours: 12 },
 			admin,
 		);
 		assert.strictEqual(updatedSettings.chatbotEnabled, false);
 		assert.strictEqual(updatedSettings.dailyChatRequestCap, 150);
-		pass("SupportNotification, SupportAuditLog redaction, and SupportSettings RBAC verified");
+		assert.strictEqual(updatedSettings.hostResponseSlaHours, 12);
+
+		const intAudit = await SupportFoundationService.recordInterventionAudit({
+			ticket: authResult.ticket,
+			customer: customer._id,
+			customerLabel: customer.username,
+			property: listing._id,
+			assignedHost: admin._id,
+			administrator: admin,
+			administratorName: admin.fullName,
+			previousStatus: "open",
+			newStatus: "awaiting_admin",
+			interventionReasonCategory: "unresolved_complaint",
+			reason: "Verifying immutable intervention audit schema record.",
+			remarks: "Phase 2 audit check.",
+			actionPerformed: "review_escalated_ticket",
+			ipAddress: "127.0.0.1",
+		});
+		assert.strictEqual(intAudit.ticketId, authResult.ticket.ticketId);
+		await assert.rejects(
+			() => SupportInterventionAudit.deleteOne({ _id: intAudit._id }),
+			/immutable|cannot be modified or deleted/i,
+		);
+		await assert.rejects(
+			() => SupportAuditLog.updateOne({ _id: audit._id }, { $set: { action: "tampered" } }),
+			/immutable|cannot be modified or deleted/i,
+		);
+		pass("SupportNotification, SupportAuditLog/InterventionAudit immutability & redaction, and SupportSettings RBAC verified");
 
 		// 8. Joi validators validation checks
 		assert(supportChatMessageSchema.validate({ message: "" }).error);

@@ -180,11 +180,11 @@
 						<% if (currUser) { %>
 							<% if (Array.isArray(selectableBookings) && selectableBookings.length > 0) { %>
 								<div class="mb-2">
-									<label for="ticketBookingId" class="form-label small fw-semibold mb-1">Related Booking (optional)</label>
+									<label for="ticketBookingId" class="form-label small fw-semibold mb-1">Related Booking (optional — routes to Property Host)</label>
 									<select id="ticketBookingId" name="bookingId" class="form-select form-select-sm">
 										<option value="">-- General / No specific booking --</option>
 										<% selectableBookings.forEach((b) => { %>
-											<option value="<%= b._id %>">
+											<option value="<%= b._id %>" <%= (ticketPrefill && String(ticketPrefill.bookingId || "") === String(b._id)) ? 'selected' : '' %>>
 												<%= (b.listing && b.listing.title) || 'Stay' %> (<%= new Date(b.checkIn).toISOString().slice(0, 10) %> - <%= b.status %>)
 											</option>
 										<% }) %>

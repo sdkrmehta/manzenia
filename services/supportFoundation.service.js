@@ -1,10 +1,13 @@
 const mongoose = require("mongoose");
 const Booking = require("../models/booking");
+const Listing = require("../models/listing");
 const SupportTicket = require("../models/supportTicket");
 const SupportMessage = require("../models/supportMessage");
 const SupportAuditLog = require("../models/supportAuditLog");
+const SupportInterventionAudit = require("../models/supportInterventionAudit");
 const SupportSettings = require("../models/supportSettings");
 const AppError = require("../utils/AppError");
+const env = require("../config/env");
 const {
 	supportTicketCreateSchema,
 	supportSettingsSchema,
@@ -49,6 +52,85 @@ class SupportFoundationService {
 	}
 
 	/**
+	 * Persist an immutable administrator intervention audit record containing all mandatory governance fields.
+	 */
+	static async recordInterventionAudit({
+		ticket,
+		customer = null,
+		customerLabel = "",
+		property = null,
+		assignedHost = null,
+		administrator,
+		administratorName = "",
+		previousStatus,
+		newStatus,
+		interventionReasonCategory = "other",
+		reason,
+		remarks = "",
+		actionPerformed,
+		ipAddress = "",
+	} = {}) {
+		if (!ticket || !ticket._id || !ticket.ticketId) {
+			throw AppError.badRequest("Valid ticket document is required for intervention audit trail");
+		}
+		if (!administrator || !administrator._id) {
+			throw AppError.forbidden("Authenticated administrator ID is required for intervention audit");
+		}
+		const cleanReason = String(reason || "").trim();
+		if (cleanReason.length < 5) {
+			throw AppError.badRequest(
+				"Administrators must provide a reason (at least 5 characters) when intervening on a ticket",
+			);
+		}
+		const cleanRemarks = String(remarks || "").trim().slice(0, 2000);
+		const adminDisplay =
+			String(administratorName || administrator.fullName || administrator.username || "Administrator")
+				.trim()
+				.slice(0, 120);
+
+		const audit = await SupportInterventionAudit.create({
+			ticket: ticket._id,
+			ticketId: ticket.ticketId,
+			customer: customer && mongoose.Types.ObjectId.isValid(customer) ? customer : null,
+			customerLabel: String(customerLabel || "").trim().slice(0, 180),
+			property: property && mongoose.Types.ObjectId.isValid(property) ? property : null,
+			assignedHost:
+				assignedHost && mongoose.Types.ObjectId.isValid(assignedHost) ? assignedHost : null,
+			administrator: administrator._id,
+			administratorName: adminDisplay,
+			previousStatus,
+			newStatus,
+			interventionReasonCategory: interventionReasonCategory || "other",
+			reason: cleanReason.slice(0, 500),
+			remarks: cleanRemarks,
+			actionPerformed,
+			intervenedAt: new Date(),
+			ipHash: hashIpAddress(ipAddress),
+		});
+
+		await this.recordAuditLog({
+			actorUser: administrator._id,
+			actorRole: "admin",
+			action: `admin.intervention.${actionPerformed}`,
+			targetType: "ticket",
+			targetId: ticket.ticketId,
+			metadata: {
+				interventionAuditId: String(audit._id),
+				previousStatus,
+				newStatus,
+				reasonCategory: audit.interventionReasonCategory,
+				reason: audit.reason,
+				remarks: audit.remarks,
+				assignedHost: audit.assignedHost ? String(audit.assignedHost) : null,
+				property: audit.property ? String(audit.property) : null,
+			},
+			ipAddress,
+		});
+
+		return audit;
+	}
+
+	/**
 	 * Retrieve global support chatbot and notification settings.
 	 */
 	static async getSettings() {
@@ -71,8 +153,26 @@ class SupportFoundationService {
 		}
 
 		const settings = await SupportSettings.getGlobalSettings();
+		const prevSlaHours = settings.hostResponseSlaHours;
 		Object.assign(settings, value, { updatedBy: adminUser._id });
 		await settings.save();
+
+		if (
+			value.hostResponseSlaHours !== undefined &&
+			Number(value.hostResponseSlaHours) !== Number(prevSlaHours)
+		) {
+			const newSlaMs = Number(settings.hostResponseSlaHours) * 60 * 60 * 1000;
+			const activeHostTickets = await SupportTicket.find({
+				assignedHost: { $ne: null },
+				escalated: false,
+				status: { $in: ["open", "in_progress", "awaiting_host"] },
+			});
+			for (const t of activeHostTickets) {
+				const baseTs = t.lastCustomerReplyAt || t.hostAssignedAt || t.createdAt || new Date();
+				t.hostSlaDeadlineAt = new Date(new Date(baseTs).getTime() + newSlaMs);
+				await t.save();
+			}
+		}
 
 		await this.recordAuditLog({
 			actorUser: adminUser._id,
@@ -93,7 +193,7 @@ class SupportFoundationService {
 	 */
 	static async createTicketRecord(
 		payload = {},
-		{ user = null, escalated = false, escalationReason = "", ipAddress = "" } = {},
+		{ user = null, escalated = false, escalatedByRole = "", escalationReason = "", ipAddress = "" } = {},
 	) {
 		const { error, value } = supportTicketCreateSchema.validate(payload, {
 			abortEarly: false,
@@ -111,6 +211,8 @@ class SupportFoundationService {
 		}
 
 		let verifiedBookingId = null;
+		let verifiedListingId = null;
+		let verifiedHostId = null;
 		if (value.bookingId) {
 			if (!isAuthenticated) {
 				throw AppError.forbidden("Authentication is required to link a booking to a support ticket");
@@ -119,12 +221,42 @@ class SupportFoundationService {
 				user.role === "admin"
 					? { _id: value.bookingId }
 					: { _id: value.bookingId, user: user._id };
-			const ownedBooking = await Booking.findOne(bookingFilter).select("_id").lean();
+			const ownedBooking = await Booking.findOne(bookingFilter)
+				.populate("listing", "_id owner title")
+				.select("_id listing user status")
+				.lean();
 			if (!ownedBooking) {
 				throw AppError.forbidden("You can only link your own booking to a support ticket");
 			}
 			verifiedBookingId = ownedBooking._id;
+			if (ownedBooking.listing && ownedBooking.listing._id) {
+				verifiedListingId = ownedBooking.listing._id;
+				if (ownedBooking.listing.owner) {
+					verifiedHostId = ownedBooking.listing.owner;
+				}
+			}
+		} else if (value.listingId && mongoose.Types.ObjectId.isValid(value.listingId)) {
+			const existingListing = await Listing.findById(value.listingId).select("_id").lean();
+			if (existingListing) {
+				verifiedListingId = existingListing._id;
+			}
 		}
+
+		const now = new Date();
+		const settings = verifiedHostId ? await this.getSettings() : null;
+		const slaHours = settings
+			? Math.max(0.01, Number(settings.hostResponseSlaHours || env.SUPPORT_HOST_RESPONSE_SLA_HOURS || 24))
+			: env.SUPPORT_HOST_RESPONSE_SLA_HOURS || 24;
+		const isEscalated = Boolean(escalated);
+		const resolutionMode = verifiedHostId
+			? isEscalated
+				? "escalated_admin"
+				: "host_primary"
+			: "platform_admin";
+		const initialStatus = isEscalated ? "awaiting_admin" : "open";
+		const resolvedEscalatedRole = isEscalated
+			? escalatedByRole || (isAuthenticated ? "customer" : "guest")
+			: "";
 
 		let guestAccessToken = null;
 		let ticket = null;
@@ -160,22 +292,35 @@ class SupportFoundationService {
 					description: value.description,
 					category: value.category,
 					priority: value.priority,
-					status: escalated ? "awaiting_admin" : "open",
+					status: initialStatus,
 					source: value.source,
 					language: value.language,
-					escalated: Boolean(escalated),
-					escalationReason: escalationReason || "",
+					escalated: isEscalated,
+					escalationReason: isEscalated ? escalationReason || "" : "",
+					escalatedBy: isEscalated && isAuthenticated ? user._id : null,
+					escalatedByRole: resolvedEscalatedRole,
+					escalatedAt: isEscalated ? now : null,
+					resolutionMode,
+					assignedHost: verifiedHostId,
+					hostAssignedAt: verifiedHostId ? now : null,
+					hostSlaDeadlineAt: verifiedHostId
+						? new Date(now.getTime() + slaHours * 60 * 60 * 1000)
+						: null,
 					booking: verifiedBookingId,
-					listing: value.listingId || null,
+					listing: verifiedListingId,
 					conversation: value.conversationId || null,
-					lastCustomerReplyAt: new Date(),
+					lastCustomerReplyAt: now,
 					statusHistory: [
 						{
 							fromStatus: "",
-							toStatus: escalated ? "awaiting_admin" : "open",
+							toStatus: initialStatus,
 							changedBy: isAuthenticated ? user._id : null,
 							changedByRole: isAuthenticated ? "customer" : "guest",
-							note: escalated ? "Ticket created via support escalation" : "Ticket submitted",
+							note: isEscalated
+								? "Ticket created via support escalation"
+								: verifiedHostId
+									? "Ticket submitted and automatically assigned to property host"
+									: "Ticket submitted",
 						},
 					],
 				});
@@ -213,6 +358,9 @@ class SupportFoundationService {
 				source: ticket.source,
 				isGuest: ticket.isGuest,
 				escalated: ticket.escalated,
+				resolutionMode: ticket.resolutionMode,
+				assignedHost: ticket.assignedHost ? String(ticket.assignedHost) : null,
+				property: ticket.listing ? String(ticket.listing) : null,
 			},
 			ipAddress,
 		});
@@ -297,6 +445,13 @@ class SupportFoundationService {
 			throw AppError.notFound("Support ticket not found");
 		}
 
+		if (
+			(actorRole === "customer" || actorRole === "guest") &&
+			(toStatus === "resolved" || toStatus === "closed")
+		) {
+			throw AppError.forbidden("Customers cannot resolve or close their own support tickets.");
+		}
+
 		if (!isValidTicketTransition(ticket.status, toStatus)) {
 			throw AppError.badRequest(
 				`Invalid ticket status transition from '${ticket.status}' to '${toStatus}'`,
@@ -308,6 +463,12 @@ class SupportFoundationService {
 		ticket.status = toStatus;
 		if (toStatus === "resolved") {
 			ticket.resolvedAt = now;
+			ticket.resolvedBy = actorUser && actorUser._id ? actorUser._id : null;
+			ticket.resolvedByRole =
+				actorRole === "host" ? "host" : actorRole === "admin" ? "admin" : "system";
+			if (note) {
+				ticket.resolutionSummary = String(note).trim().slice(0, 1000);
+			}
 		} else if (toStatus === "closed") {
 			ticket.closedAt = now;
 		} else if (toStatus === "open" && (fromStatus === "resolved" || fromStatus === "closed")) {

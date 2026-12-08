@@ -10,7 +10,7 @@ const supportNotificationSchema = new Schema(
 	{
 		recipientRole: {
 			type: String,
-			enum: ["admin", "customer", "guest"],
+			enum: ["admin", "host", "customer", "guest"],
 			required: true,
 		},
 		recipientUser: {

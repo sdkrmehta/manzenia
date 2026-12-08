@@ -11,6 +11,9 @@ const {
 	SUPPORT_TICKET_CATEGORIES,
 	SUPPORT_TICKET_PRIORITIES,
 	SUPPORT_TICKET_STATUSES,
+	SUPPORT_TICKET_RESOLUTION_MODES,
+	SUPPORT_INTERVENTION_REASONS,
+	SUPPORT_INTERVENTION_ACTIONS,
 	SUPPORT_BOOKING_REQUEST_TYPES,
 	SUPPORT_BOOKING_REQUEST_STATUSES,
 	SUPPORT_NOTIFICATION_EVENTS,
@@ -115,6 +118,11 @@ function buildSettingsPayload(body = {}) {
 		payload.autoEscalateUrgent = autoEscalateUrgent;
 	}
 
+	const autoEscalateOnHostTimeout = parseCheckboxValue(body.autoEscalateOnHostTimeout);
+	if (autoEscalateOnHostTimeout !== undefined) {
+		payload.autoEscalateOnHostTimeout = autoEscalateOnHostTimeout;
+	}
+
 	const emailNotificationsEnabled = parseCheckboxValue(body.emailNotificationsEnabled);
 	if (emailNotificationsEnabled !== undefined) {
 		payload.emailNotificationsEnabled = emailNotificationsEnabled;
@@ -128,6 +136,10 @@ function buildSettingsPayload(body = {}) {
 
 	if (body.escalationConfidenceThreshold !== undefined && body.escalationConfidenceThreshold !== "") {
 		payload.escalationConfidenceThreshold = Number(body.escalationConfidenceThreshold);
+	}
+
+	if (body.hostResponseSlaHours !== undefined && body.hostResponseSlaHours !== "") {
+		payload.hostResponseSlaHours = Number(body.hostResponseSlaHours);
 	}
 
 	if (body.dailyChatRequestCap !== undefined && body.dailyChatRequestCap !== "") {
@@ -155,6 +167,9 @@ function getMetadataOptions() {
 		ticketCategories: SUPPORT_TICKET_CATEGORIES,
 		ticketPriorities: SUPPORT_TICKET_PRIORITIES,
 		ticketStatuses: SUPPORT_TICKET_STATUSES,
+		resolutionModes: SUPPORT_TICKET_RESOLUTION_MODES,
+		interventionReasons: SUPPORT_INTERVENTION_REASONS,
+		interventionActions: SUPPORT_INTERVENTION_ACTIONS,
 		bookingRequestTypes: SUPPORT_BOOKING_REQUEST_TYPES,
 		bookingRequestStatuses: SUPPORT_BOOKING_REQUEST_STATUSES,
 		notificationEvents: SUPPORT_NOTIFICATION_EVENTS,
@@ -478,7 +493,9 @@ class SupportAdminController {
 			priority: String(req.query.priority || "all").trim(),
 			category: String(req.query.category || "all").trim(),
 			assigned: String(req.query.assigned || "all").trim(),
+			resolutionMode: String(req.query.resolutionMode || "all").trim(),
 			escalatedOnly: req.query.escalated === "true",
+			slaOverdueOnly: req.query.slaOverdue === "true",
 			page: Math.max(1, Number.parseInt(req.query.page, 10) || 1),
 			limit: 20,
 		};
@@ -501,6 +518,7 @@ class SupportAdminController {
 		return res.render("admin/support/ticket-detail.ejs", {
 			detail,
 			admins: adminQueueMeta.admins || [],
+			hosts: adminQueueMeta.hosts || [],
 			options: getMetadataOptions(),
 		});
 	}
@@ -515,7 +533,9 @@ class SupportAdminController {
 			priority: String(req.query.priority || "all").trim(),
 			category: String(req.query.category || "all").trim(),
 			assigned: String(req.query.assigned || "all").trim(),
+			resolutionMode: String(req.query.resolutionMode || "all").trim(),
 			escalatedOnly: req.query.escalated === "true",
+			slaOverdueOnly: req.query.slaOverdue === "true",
 			page: Math.max(1, Number.parseInt(req.query.page, 10) || 1),
 			limit: Math.min(50, Math.max(1, Number.parseInt(req.query.limit, 10) || 20)),
 		};
@@ -524,7 +544,7 @@ class SupportAdminController {
 	}
 
 	/**
-	 * API: Admin single ticket detail (including internal notes).
+	 * API: Admin single ticket detail (including internal notes & full intervention history).
 	 */
 	static async apiGetTicket(req, res) {
 		const detail = await SupportTicketService.getTicketDetails(req.params.ticketId, {
@@ -534,7 +554,7 @@ class SupportAdminController {
 	}
 
 	/**
-	 * Web UI + API: Admin update status, priority, or assigned admin.
+	 * Web UI + API: Admin update status, priority, or assigned user (strictly guarded on host tickets).
 	 */
 	static async updateTicket(req, res, next) {
 		const updates = {};
@@ -547,8 +567,20 @@ class SupportAdminController {
 		if (req.body.assignedAdmin !== undefined) {
 			updates.assignedAdmin = req.body.assignedAdmin || null;
 		}
+		if (req.body.assignedHost !== undefined && String(req.body.assignedHost).trim()) {
+			updates.assignedHost = req.body.assignedHost;
+		}
 		if (req.body.note !== undefined) {
 			updates.note = req.body.note;
+		}
+		if (req.body.interventionReasonCategory !== undefined && String(req.body.interventionReasonCategory).trim()) {
+			updates.interventionReasonCategory = req.body.interventionReasonCategory;
+		}
+		if (req.body.interventionReason !== undefined && String(req.body.interventionReason).trim()) {
+			updates.interventionReason = req.body.interventionReason;
+		}
+		if (req.body.remarks !== undefined && String(req.body.remarks).trim()) {
+			updates.remarks = req.body.remarks;
 		}
 
 		try {
@@ -566,16 +598,16 @@ class SupportAdminController {
 			req.flash("success", `Ticket ${ticket.ticketId} updated successfully.`);
 			return res.redirect(`/admin/support/tickets/${ticket.ticketId}`);
 		} catch (err) {
-			if (!isApiRequest(req) && err && err.statusCode === 400) {
+			if (!isApiRequest(req) && err && (err.statusCode === 400 || err.statusCode === 403)) {
 				req.flash("error", err.message);
-				return res.redirect(`/admin/support/tickets/${String(req.params.ticketId).trim().toUpperCase()}`);
+				return res.status(err.statusCode).redirect(`/admin/support/tickets/${String(req.params.ticketId).trim().toUpperCase()}`);
 			}
 			return next(err);
 		}
 	}
 
 	/**
-	 * Web UI + API: Admin post public reply or internal note on a ticket.
+	 * Web UI + API: Admin post public reply (escalated/exceptional/platform only) or internal note.
 	 */
 	static async replyToTicket(req, res, next) {
 		const isInternalNote = parseCheckboxValue(req.body.isInternalNote) === true;
@@ -586,6 +618,9 @@ class SupportAdminController {
 					body: req.body?.body,
 					isInternalNote,
 					nextStatus: req.body?.nextStatus,
+					interventionReasonCategory: req.body?.interventionReasonCategory,
+					interventionReason: req.body?.interventionReason,
+					remarks: req.body?.remarks,
 				},
 				req.user,
 				{ ipAddress: req.ip },
@@ -602,12 +637,105 @@ class SupportAdminController {
 			req.flash("success", isInternalNote ? "Internal admin note saved." : "Reply sent to customer.");
 			return res.redirect(`/admin/support/tickets/${String(req.params.ticketId).trim().toUpperCase()}`);
 		} catch (err) {
-			if (!isApiRequest(req) && err && err.statusCode === 400) {
+			if (!isApiRequest(req) && err && (err.statusCode === 400 || err.statusCode === 403)) {
 				req.flash("error", err.message);
-				return res.redirect(`/admin/support/tickets/${String(req.params.ticketId).trim().toUpperCase()}`);
+				return res.status(err.statusCode).redirect(`/admin/support/tickets/${String(req.params.ticketId).trim().toUpperCase()}`);
 			}
 			return next(err);
 		}
+	}
+
+	/**
+	 * Web UI + API: Explicit Administrator Exceptional Intervention with Mandatory Reason & Audit Trail.
+	 */
+	static async interveneTicket(req, res, next) {
+		try {
+			const result = await SupportTicketService.interveneAdminTicket(
+				req.params.ticketId,
+				{
+					actionPerformed: req.body?.actionPerformed,
+					interventionReasonCategory: req.body?.interventionReasonCategory,
+					interventionReason: req.body?.interventionReason,
+					remarks: req.body?.remarks,
+					status: req.body?.status,
+					priority: req.body?.priority,
+					replyBody: req.body?.replyBody,
+					assignedAdmin: req.body?.assignedAdmin,
+					assignedHost: req.body?.assignedHost,
+				},
+				req.user,
+				{ ipAddress: req.ip },
+			);
+
+			if (isApiRequest(req)) {
+				return ApiResponse.success(
+					res,
+					result,
+					`Administrator intervention '${result.interventionAudit?.actionPerformed || "recorded"}' completed cleanly.`,
+				);
+			}
+
+			req.flash("success", `Administrator intervention recorded cleanly in the immutable audit trail.`);
+			return res.redirect(`/admin/support/tickets/${result.ticket.ticketId}`);
+		} catch (err) {
+			if (!isApiRequest(req) && err && (err.statusCode === 400 || err.statusCode === 403)) {
+				req.flash("error", err.message);
+				return res.status(err.statusCode).redirect(`/admin/support/tickets/${String(req.params.ticketId).trim().toUpperCase()}`);
+			}
+			return next(err);
+		}
+	}
+
+	/**
+	 * Web UI + API: Run configured SLA timeframe check across host-assigned tickets.
+	 */
+	static async runSlaEscalationCheck(req, res) {
+		const result = await SupportTicketService.checkAndEscalateOverdueHostTickets({
+			ipAddress: req.ip,
+		});
+		const message =
+			result.escalatedTicketIds.length > 0
+				? `Escalated ${result.escalatedTicketIds.length} SLA-overdue host ticket(s): ${result.escalatedTicketIds.join(", ")}.`
+				: "All host-assigned tickets are within configured response SLA timeframes.";
+		if (isApiRequest(req)) {
+			return ApiResponse.success(res, result, message);
+		}
+		req.flash("success", message);
+		return res.redirect("/admin/support/tickets");
+	}
+
+	/**
+	 * Web UI: Admin Immutable Intervention Audit Trail Ledger (/admin/support/interventions).
+	 */
+	static async renderInterventions(req, res) {
+		const filters = {
+			ticketId: String(req.query.ticketId || "").trim(),
+			actionPerformed: String(req.query.actionPerformed || "all").trim(),
+			reasonCategory: String(req.query.reasonCategory || "all").trim(),
+			page: Math.max(1, Number.parseInt(req.query.page, 10) || 1),
+			limit: 25,
+		};
+		const auditResult = await SupportTicketService.listInterventionAudits(filters);
+		return res.render("admin/support/interventions.ejs", {
+			auditResult,
+			filters,
+			options: getMetadataOptions(),
+		});
+	}
+
+	/**
+	 * API: Admin Immutable Intervention Audit Trail Ledger.
+	 */
+	static async apiListInterventions(req, res) {
+		const filters = {
+			ticketId: String(req.query.ticketId || "").trim(),
+			actionPerformed: String(req.query.actionPerformed || "all").trim(),
+			reasonCategory: String(req.query.reasonCategory || "all").trim(),
+			page: Math.max(1, Number.parseInt(req.query.page, 10) || 1),
+			limit: Math.min(50, Math.max(1, Number.parseInt(req.query.limit, 10) || 25)),
+		};
+		const result = await SupportTicketService.listInterventionAudits(filters);
+		return ApiResponse.success(res, result, "Administrator intervention audit records retrieved.");
 	}
 
 	/**

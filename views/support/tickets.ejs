@@ -175,7 +175,13 @@
 												<div class="small text-muted">
 													<code><%= t.ticketId %></code>
 													<% if (t.booking && t.booking.listing) { %>
-														&bull; Booking: <%= t.booking.listing.title %> (<%= t.booking.status %>)
+														&bull; Property: <%= t.booking.listing.title %> (<%= t.booking.status %>)
+													<% } %>
+													<% if (t.assignedHost) { %>
+														&bull; Host: <%= t.assignedHost.fullName || t.assignedHost.username %>
+													<% } %>
+													<% if (t.escalated) { %>
+														<span class="badge rounded-pill bg-warning-subtle text-warning-emphasis border border-warning-subtle ms-1 small">Escalated</span>
 													<% } %>
 												</div>
 											</td>
